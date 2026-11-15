@@ -1,0 +1,120 @@
+---
+title: "Actividad 1.5La Normal Multivariada"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema 1**
+
+Hallar el procedimiento para el cálculo de probabilidad de que $P(X_1 \leq 3, X_2 \leq 2)$ con $X_1$, $X_2$ se distribuyen Normal con $$\mu = \left[\begin{matrix} 2.5 \\ 4 \end{matrix}\right] \quad\quad\quad\quad \Sigma =\left[\begin{matrix} 1.2 & 0 \\ 0 & 2.3 \end{matrix}\right]$$
+
+```{r}
+library(mnormt)
+
+x = c(3,2)
+miu = c(2.5, 4)
+sigma = matrix(c(1.2, 0, 0, 2.3), ncol=2)
+
+pmnorm(x, miu, sigma)
+```
+
+## **Problema 2**
+
+La gráfica de la distribución bivariada anterior es la siguiente
+
+```{r}
+#| fig-width:  10
+#| fig-height: 8
+#| 
+x1 = seq(miu[1]-3*sigma[1,1], miu[1]+3*sigma[1,1], 0.1) 
+x2 = seq(miu[2]-3*sigma[2,2], miu[2]+3*sigma[2,2], 0.1)
+f = function(x1, x2)dmnorm(cbind(x1, x2), miu, sigma)
+z = outer(x1, x2, f)
+
+#create surface plot
+persp(x1, x2, z, theta=-30, phi=20, expand=0.6, border = "gray30", lwd = 0.05, 
+      ticktype='detailed', col = "gray90")
+```
+
+## **Problema 3**
+
+Para los contornos. un valor de 0.09 es el más pequeño, dado que es la altura más cercana a la cima, y ahí la campana es muy angosta. El más grande es el de 0.01, porque un corte casi en la base, siendo donde la campana es más ancha.
+
+```{r}
+#create contour plot
+contour(x1, x2, z, col = "blue", levels = c(0.01, 0.03, 0.05, 0.07, 0.09, 0.1))
+```
+
+1.  ¿Cómo se relaciona el resultado del primer problema con el segundo?
+
+La probabilidad del problema 1 es el volumen bajo la superficie del problema 2 sobre la región $X_1 \leq 3, X_2 \leq 2$. Es pequeña porque esa región queda lejos del punto máximo de la campana en (2.5, 4). En $X_1$ la región sí cubre la media, pero en $X_2$ está a 1.32 desviaciones estándar por debajo de la media de 4. Como la covarianza es 0, las variables son independientes y la probabilidad conjunta se puede separar: $P(X_1 \leq 3)\cdot P(X_2 \leq 2)$, que coincide con lo que da pmnorm.
+
+2.  ¿Cómo se relacionan los gráficos de los incisos 2 y 3? 
+
+Los contornos son cortes horizontales de la campana del inciso 2 vistos desde arriba. Todos son elipses concéntricas centradas en (2.5, 4). Como la correlación es 0, $\Sigma$ es diagonal y sus eigenvectores son (1, 0) y (0, 1), estos son perpendiculares y coinciden con los ejes $X_1$ y $X_2$, por eso las elipses no es oblicua. Es decir, la covarianza es 0 y son más alargadas en la dirección de $X_2$ porque su varianza es mayor que la de $X_1$.
+
+3. ¿Cómo se relaciona la altura del contorno con el porcentaje de datos que abarca? 
+
+La relación es inversa, siendo a mayor altura, más pequeña es la elipse y menos encierra.
+
+## **Problema 4**
+
+El proceso a mano se encuentra al final del documento.
+
+## **Problema 5**
+
+```{r}
+M = read.csv(here::here("data", "datos-A2.csv"))
+M
+```
+
+```{r}
+p = 2        #indica que se trata de dos variables
+# Vector de medias
+X = colMeans(M)
+#Matriz de covarianza
+S = cov(M)
+#Distancia de Mahalanobis
+d2M =  mahalanobis(M,X,S)
+
+#Multinormalidad Test gráfico Q-Q Plot
+plot(qchisq(((1:nrow(M)) - 1/2)/nrow(M),df=p),sort( d2M ) )
+abline(a=0, b=1,col="red")
+```
+
+```{r}
+## Test de Multinomalidad: Método Sesgo y kurtosis de Mardia
+#install.packages("MVN")
+#install.packages("gsl")
+library(MVN)
+res <- mvn(M, mvn_test = "mardia", use_population = FALSE)
+res$multivariate_normality
+```
+
+```{r}
+res$univariate_normality
+```
+
+
+Casi todos los puntos siguen la línea roja de cerca, sobre todo en los valores bajos e intermedios. En la cola superior quedan por debajo de la línea, donde la distancia es más grande mientras más extremos sean los datos. Eso indica que hay menos datos extremos de lo que predice la normal, lo que señala con la kurtosis negativa de Mardia.
+
+Similarmente al caso univariado, este se lee igual. Si los puntos caen sobre la recta, los datos son compatibles con la distribución teórica, y las desviaciones en las colas señalan asimetría, colas pesadas o outliers. Lo diferente es que en el caso univariado se grafican los datos ordenados contra cuantiles de una normal. En el multivariado, cada observación se resume en su distancia de Mahalanobis al cuadrado, y esas distancias se comparan con cuantiles de una $\chi^2$ con p = 2 grados de libertad.
+
+Con una significancia de 0.05, en lo multivariado, ni la asimetría ni la curtosis de Mardia son significativas, así que según esta prueba no hay evidencia contra la normalidad multivariada. En lo univariado, Anderson-Darling para y no se rechaza la normalidad (p = 0.726), mientras que para x sí se rechaza (p = 0.002).
+
+Si X fuera normal multivariada, cada una de sus variables tendría que ser normal. Como x no lo es, X no puede considerarse estrictamente normal multivariada, aunque Mardia no rechace. Lo más probable es que Mardia no detecte el problema porque la muestra es chica (n = 20). Por lo tanto, X no se distribuye normal multivariada aunque la prueba de Mardia no la rechace.

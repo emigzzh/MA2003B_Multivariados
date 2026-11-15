@@ -1,0 +1,172 @@
+---
+title: "Actividad 1.3 Matrices y Estadística"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema 1**
+
+```{r}
+A <- matrix(c(2, 4, -3,
+              0, -2, 5,
+              9, 0, 6), ncol = 3, byrow = TRUE)
+A
+
+B <- matrix(c(8, 6, -2,
+              -7, 9, -5,
+              -3, 5, 1), ncol = 3, byrow = TRUE)
+B
+```
+
+```{r}
+A+B
+```
+
+```{r}
+4*A+3*B
+```
+
+```{r}
+t(A)
+```
+
+```{r}
+A_inv = solve(A)
+A_inv
+```
+
+```{r}
+det(A)
+det(A_inv)
+```
+
+Los procesos a mano se encuentran al final del documento.
+
+## **Problema 2**
+
+```{r}
+A <- matrix(c(2, 1, 3, -3,
+              3, 0, -2, -1,
+              4, 5, 0, -5), ncol = 4, byrow = TRUE)
+A
+
+B <- matrix(c(4, 2,
+              -3, 1,
+              5, -2,
+              8, 0), ncol = 2, byrow = TRUE)
+B
+```
+
+```{r}
+A%*%B
+```
+
+Los procesos a mano se encuentran al final del documento.
+
+## **Problema 3**
+
+```{r}
+#install.packages("readr")
+library(readr)
+df <- read_csv(here::here('data', 'mc-donalds-menu.csv'),show_col_types = FALSE)
+head(df, 5)
+```
+
+```{r}
+sum(is.na(df))
+```
+
+```{r}
+df = df[c("Calories","Protein","Carbohydrates", "Sugars")]
+X = data.matrix(df)
+n = nrow(df)
+p = ncol(df)
+```
+
+```{r}
+# a)	El vector de Medias
+X_bar = t(X) %*% rep(1,n) * 1/n
+X_bar
+```
+
+```{r}
+# En funciones de R
+colMeans(X)
+```
+
+```{r}
+# b)	La matriz de Varianzas y Covarianzas
+matrix_X_bar = matrix(rep(t(X_bar), n), nrow = n, ncol = length(X_bar), byrow = TRUE)
+S = 1/n * t(X-matrix_X_bar) %*% (X-matrix_X_bar)
+S
+```
+
+```{r}
+# En funciones de R, cov(X) da la versión muestral insesgada
+cov(X) * (n-1) / n
+```
+
+```{r}
+# c) La matriz de correlación
+V = (S*diag(p))^(1/2)
+r = solve(V) %*% S %*% solve(V)
+r
+```
+
+```{r}
+# En funciones de R
+cor(X)
+```
+
+```{r}
+# d) Valores y vectores propios a partir de la matriz de covarianzas y de la de correlación.
+V %*% rep(1,p)
+```
+
+```{r}
+# En funciones de R
+eigen(S)
+```
+
+```{r}
+eigen(r)
+```
+
+```{r}
+# Proporción de varianza explicada por cada valor propio
+round(eigen(S)$values / sum(eigen(S)$values), 4)
+round(eigen(r)$values / sum(eigen(r)$values), 4)
+```
+
+Cada resultado se obtuvo de dos formas con las fórmulas matriciales y con las funciones de R.
+
+- **Vector de medias.** $\bar{\mathbf{x}} = \frac{1}{n}X^\top \mathbf{1}$ coincide con `colMeans(X)`.
+
+- **Matriz de covarianzas.** Con la fórmula $S = \frac{1}{n}(X - \mathbf{1}\bar{\mathbf{x}}^\top)^\top(X - \mathbf{1}\bar{\mathbf{x}}^\top)$ se divide entre $n$. En cambio, `cov(X)` divide entre $n-1$ (estimador insesgado). Por eso se multiplica `cov(X)` por $(n-1)/n$ para que coincidan. Esto afecta principalmente a muestras chicas si no se corrige.
+
+- **Matriz de correlación.** $R = V^{-1} S V^{-1}$, donde $V$ es la matriz diagonal de desviaciones estándar, coincide con `cor(X)`.
+
+**Notas**
+
+$S$ depende de las unidades de las variables. Las calorías tienen una varianza mucho mayor que las proteínas, los carbohidratos o los azúcares. Por eso el primer valor propio de $S$ concentra el 98.11% de la varianza total. $R$ trabaja con las variables estandarizadas de modo que todas pesan lo mismo de entrada. Los valores propios quedan más repartidos (el primero explica el 62.14%).
+
+A mano con matrices o con funciones de R se llega a los mismos resultados. Las funciones son más rápidas y no hay que memorizar fórmulas, mientras que hacerlo con matrices ayuda a entender qué se está calculando. Solo veo que hay que fijarse en las convenciones de cada función, como por ejemplo, cov divide entre n-1 y no entre n.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.

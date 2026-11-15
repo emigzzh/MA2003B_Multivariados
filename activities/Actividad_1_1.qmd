@@ -1,0 +1,283 @@
+---
+title: "Actividad 1.1 Normalidad univariada"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+---
+
+## **Sesgo y curtosis en la Normalidad y fuera de ella**
+
+#### En la Normalidad
+
+```{r}
+library(nortest)
+set.seed(42)
+```
+
+```{r}
+Pob_normal = dnorm(-400:400, 0, 100)
+plot(-400:400, Pob_normal, type="l", main = "Distribución Normal media=0, sigma=100")
+```
+
+```{r}
+x1=rnorm(150,0,100)
+hist(x1, col=0, main = "Distribución empírica de Normal media=0, sigma=100", freq=FALSE)
+```
+
+```{r}
+#install.packages("moments")
+library (moments)
+sg1 = skewness(x1)
+k1 = kurtosis(x1)
+
+cat("El coeficiente de sesgo es igual a ", sg1, "\n")
+cat("El coeficiente de curtosis es igual a ", k1, "\n")
+```
+
+```{r}
+jarque.test(x1)
+```
+
+```{r}
+qqnorm(x1, main = "QQ-Plot de datos Normales")
+qqline(x1, col = "red")
+```
+
+Estamos tratando de una distribución normal con media 0 y desviación estándar de 100. La primera gráfica funciona como la función $f_0$ teórica que es exactamente una normal, punto comparativo. Posteriormente, se forma una gráfica empírica de datos aleatorios cuya distribución sigue la de una $X\sim N(0,100^2)$ (con semilla 42). Se espera que haya una ligera diferencia entre ambas gráficas debido a la variabilidad muestral con n = 150, que puede producir una asimetría o carga de un lado por la simple aleatoriedad de los datos.
+
+La gráfica teórica es una curva limpia, lisa y perfectamente centrada, mientras que la empírica se observa un poco desbalanceada. Hay un poco más densidad en los valores hacia la cola negativa que la positiva y, conforme se acerca a la media teórica, parece que la barra más alta está entre −50 y 0.
+
+El coeficiente de sesgo es igual a -0.15 y el de curtosis a 0.16. Esto significa que los datos están ligeramente sesgados a la izquierda y a su vez la curva es ligeramente leptocúrtica. A simple vista es sencillo visualizar la gráfica empírica como una parecida a la normal, sin embargo, por rigurosidad se utiliza una prueba de normalidad, en este caso Jarque-Bera. Con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05, los resultados son JB = 0.84226, p-value = 0.6563. Como $p = 0.6563 > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad.
+
+En el Q-Q plot, los puntos siguen bien la línea en el centro y se separan ligeramente en las colas, sobre todo en la inferior. Este patrón sugiere un sesgo leve a la izquierda. Si la cola izquierda queda debajo de la línea, los valores más bajos son más extremos de lo esperado en una normal. La cola izquierda es más larga, mientras que la derecha se comporta aproximadamente como se esperaría, únicamente muy ligeramente tiene sus valores extremos arriba de la línea de referencia.
+
+#### Fuera de la Normalidad
+
+```{r}
+x = seq(0, 14, by = 0.005)
+d_exp = dexp(x, rate = 1)
+d_gamma = dgamma(x, shape = 16, rate = 2)
+d_weibull = dweibull(x, shape = 10, scale = 11)
+
+# Las tres pero una sola gráfica
+plot(x, d_exp, type = "l", col = "red", lwd = 2,
+     ylim = c(0, 1),
+     main = "Comparación de las tres distribuciones",
+     xlab = "x", ylab = "Densidad")
+lines(x, d_gamma, col = "blue", lwd = 2)
+lines(x, d_weibull, col = "darkgreen", lwd = 2)
+
+legend("topright",
+       legend = c("Exponencial", "Gamma", "Weibull"),
+       col = c("red", "blue", "darkgreen"),
+       lwd = 2)
+```
+
+```{r}
+n = 150
+x_exp = rexp(n, 1)                
+x_gamma = rgamma(n, 16, 2)     
+x_weibull = rweibull(n, 10, 11) 
+```
+
+Se añaden más bins para que sea mejor apreciable el sesgo.
+
+```{r}
+hist(x_exp, breaks=30, col="lightcoral", main = "Distribución empírica de Exponencial", freq=FALSE)
+```
+
+```{r}
+hist(x_gamma, breaks=30, col="lightblue", main = "Distribución empírica de Gamma", freq=FALSE)
+```
+
+```{r}
+hist(x_weibull, breaks=30, col="lightgreen", main = "Distribución empírica de Weibull", freq=FALSE)
+```
+
+```{r}
+library (moments)
+
+cat("El coeficiente de sesgo (exponencial) es igual a ", skewness(x_exp), "\n")
+cat("El coeficiente de curtosis es igual a ", kurtosis(x_exp), "\n\n")
+
+cat("El coeficiente de sesgo (gamma) es igual a ", skewness(x_gamma), "\n")
+cat("El coeficiente de curtosis es igual a ", kurtosis(x_gamma), "\n\n")
+
+cat("El coeficiente de sesgo (weibull) es igual a ", skewness(x_weibull), "\n")
+cat("El coeficiente de curtosis es igual a ", kurtosis(x_weibull), "\n")
+```
+
+```{r}
+jarque.test(x_exp)
+jarque.test(x_gamma)
+jarque.test(x_weibull)
+```
+
+```{r}
+qqnorm(x_exp, main = "QQ-Plot de datos provenientes de Exponencial")
+qqline(x_exp, col = "lightcoral")
+```
+
+```{r}
+qqnorm(x_gamma, main = "QQ-Plot de datos provenientes de Gamma")
+qqline(x_gamma, col = "lightblue")
+```
+
+```{r}
+qqnorm(x_weibull, main = "QQ-Plot de datos provenientes de Weibull")
+qqline(x_weibull, col = "lightgreen")
+```
+
+**Exponencial**
+
+Se comparan tres distribuciones no normales con sus respectivas gráficas teóricas y empíricas, utilizando n = 150. En la distribución exponencial con rate = 1, ambas gráficas coinciden en que la mayor densidad se encuentra cerca de 0 y disminuye conforme x aumenta, formando una cola larga hacia la derecha. La curva teórica es limpia y lisa, mientras que la empírica presenta barras irregulares y algunos huecos por la variabilidad muestral, con la barra más alta justo después de 0.
+
+El coeficiente de sesgo es igual a 0.88 y la curtosis a −0.04. Esto significa que los datos están claramente sesgados a la derecha, mientras que su curtosis es muy cercana a la de una normal. Con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05, los resultados son JB = 19.708, p-value = 5.254e-05. Como $p < 0.05$, se rechaza H0, por lo que hay evidencia estadística suficiente en contra de la normalidad.
+
+En el Q-Q plot, los puntos forman una curva muy pronunciada en forma de cuna, donde se acercan a la línea en el centro, pero ambos extremos quedan arriba de ella. La cola inferior se aplana cerca de 0, lo que señala que los valores bajos son menos extremos de lo esperado en una normal. La cola superior muestra valores altos más extremos de lo esperado. Este patrón argumento adicionalmente un sesgo a la derecha.
+
+**Gamma**
+
+En la distribución Gamma con shape = 16 y rate = 2, las gráficas teórica y empírica coinciden en su forma de campana asimétrica, con la mayor densidad cerca de 7.5 y una cola más larga hacia la derecha. La curva teórica es lisa, mientras que el histograma es más irregular por la variabilidad muestral, con la barra más alta entre 7 y 7.5 y algunos valores aislados en la cola derecha.
+
+El coeficiente de sesgo es igual a 0.65 y la curtosis a 0.43. Esto significa que los datos están ligeramente sesgados a la derecha y que la distribución es un poco leptocúrtica. Aunque la gráfica empírica conserva una forma de campana general, la prueba de Jarque-Bera da como resultado JB = 12.362, p-value = 0.002068. Como $p < 0.05$, se rechaza H0, por lo que hay evidencia estadística suficiente en contra de la normalidad.
+
+En el Q-Q plot, los puntos siguen bien la línea en el centro y se separan en las colas, sobre todo en la superior, donde quedan claramente arriba de la línea de referencia. Esto indica que los valores altos son más extremos de lo esperado en una normal. La cola inferior queda ligeramente arriba, por lo que los valores bajos son menos extremos de lo esperado. Este patrón es consistente con un sesgo leve a la derecha.
+
+**Weibull**
+
+En la distribución Weibull con shape = 10 y scale = 11, las gráficas teórica y empírica coinciden en que la mayor densidad se ubica en valores altos, alrededor de 10 a 11, y en que la cola más larga se extiende hacia la izquierda. La curva teórica es lisa, mientras que el histograma presenta picos, huecos y un valor aislado cerca del 5, debido a la variabilidad muestral y al mayor número de bins.
+
+El coeficiente de sesgo es igual a −0.74 y la curtosis a 0.87. Esto significa que los datos están sesgados a la izquierda y que la distribución es leptocúrtica. Es posible que el valor aislado de la cola izquierda influya en ambos coeficientes. Con la prueba de Jarque-Bera se obtiene JB = 19.369, p-value = 6.224e-05. Como $p < 0.05$, se rechaza H0, por lo que hay evidencia estadística suficiente en contra de la normalidad.
+
+En el Q-Q plot, los puntos siguen la línea en el centro y se separan en las colas. La cola izquierda queda debajo de la línea, sobre todo por su valor más bajo, lo que indica que los valores pequeños son más extremos de lo esperado en una normal. La cola derecha también queda debajo, por lo que los valores altos son menos extremos de lo esperado. Este patrón confirma un sesgo a la izquierda.
+
+## **Probando normalidad en una base de datos**
+
+```{r}
+datos = cars
+```
+
+```{r}
+shapiro.test(datos$speed)
+shapiro.test(datos$dist)
+```
+
+Se aplica la prueba de Shapiro-Wilk a speed y dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son W = 0.97765, p-value = 0.4576. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son W = 0.95144, p-value = 0.0391. Como $p < 0.05$, se rechaza H0, por lo que hay evidencia estadística suficiente en contra de la normalidad. Sin embargo, el valor p está relativamente cerca de 0.05, así que la evidencia es moderada.
+
+```{r}
+ad.test(datos$speed)
+ad.test(datos$dist)
+```
+
+Se aplica la prueba de Anderson-Darling a speed y a dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son A = 0.26143, p-value = 0.6927. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son A = 0.74067, p-value = 0.05021. Como $p > 0.05$, no se rechaza H0, por lo que no hay evidencia suficiente en contra de la normalidad. No obstante, el valor p queda prácticamente en el límite, por lo que esta conclusión debe tomarse con precaución.
+
+Este resultado difiere del de Shapiro-Wilk, el cual sí rechazó H0 para dist. Ambos valores p están cerca de 0.05, por lo que la evidencia en contra de la normalidad de dist es no concluyente.
+
+```{r}
+lillie.test(datos$speed)
+lillie.test(datos$dist)
+```
+
+Se aplica la prueba de Kolmogorov-Smirnov con la corrección de Lilliefors a speed y a dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son D = 0.068539, p-value = 0.8068. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son D = 0.12675, p-value = 0.04335. Como $p < 0.05$, se rechaza H0, por lo que hay evidencia estadística suficiente en contra de la normalidad. Sin embargo, el valor p está relativamente cerca de 0.05, así que la evidencia es moderada. Este resultado coincide con el de Shapiro-Wilk, rechazando H0 para dist.
+
+```{r}
+jarque.test (datos$speed)
+jarque.test (datos$dist)
+```
+
+Se aplica la prueba de Jarque-Bera a speed y a dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son JB = 0.80217, p-value = 0.6696. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son JB = 5.2305, p-value = 0.07315. Como $p > 0.05$, no se rechaza H0, por lo que no hay evidencia suficiente en contra de la normalidad con este nivel de significancia. Sin embargo, el valor p no está muy lejos de 0.05, por lo que esta conclusión debe tomarse con precaución.
+
+```{r}
+qqnorm(datos$speed)
+qqline(datos$speed, col = "red", lwd = 2)
+```
+
+```{r}
+qqnorm(datos$dist)
+qqline(datos$dist, col = "red", lwd = 2)
+```
+
+En el Q-Q plot de speed, los puntos siguen bien la línea de referencia en casi todo momento. Solo se observan pequeños suelos o escalones, debidos a los valores repetidos, y una ligera separación en los extremos, donde el valor más alto queda debajo de la línea. Como no se forma una curva clara de sesgo, el gráfico no muestra un alejamiento importante de la normalidad, lo cual es consistente con que ninguna de las pruebas rechazó H0 para speed.
+
+En el Q-Q plot de dist, los puntos forman una ligera curva, donde varios quedan arriba de la línea en ambas colas y un poco debajo en el centro. La cola inferior indica que los valores bajos son menos extremos de lo esperado en una normal, mientras que la cola superior muestra valores altos más extremos de lo esperado, sobre todo el máximo. Este patrón sugiere un sesgo a la derecha, lo cual ayuda a explicar por qué Shapiro-Wilk y Lilliefors rechazaron H0 para dist, mientras que Anderson-Darling y Jarque-Bera no.
+
+```{r}
+library(e1071)
+
+cat("El coeficiente de sesgo para speed de cars es igual a ", skewness(datos$speed), "\n")
+cat("El coeficiente de curtosis para speed de cars es igual a ", kurtosis(datos$speed), "\n\n")
+
+cat("El coeficiente de sesgo para dist de cars es igual a ", skewness(datos$dist), "\n")
+cat("El coeficiente de curtosis para dist de cars es igual a ", kurtosis(datos$dist), "\n\n")
+```
+
+```{r}
+cat("Medidas de speed de cars \n")
+cat("Media ", mean(datos$speed), "\n")
+cat("Mediana ", median(datos$speed), "\n")
+cat("Rango medio ", (min(datos$speed)+max(datos$speed))/2, "\n\n")
+
+cat("Medidas de dist de cards \n")
+cat("Media =", mean(datos$dist), "\n")
+cat("Mediana =", median(datos$dist), "\n")
+cat("Rango medio =", (min(datos$dist)+max(datos$dist))/2, "\n")
+```
+
+Para speed, el coeficiente de sesgo es igual a −0.11 y la curtosis a −0.67. Esto significa que los datos son casi simétricos, con un sesgo leve a la izquierda, y que la distribución es platicúrtica, con colas más ligeras que las de una normal. La media (15.4), la mediana (15) y el rango medio (14.5) son muy parecidos, lo que respalda esta casi simetría. Aunque la media es un poco mayor que la mediana, esa diferencia es muy pequeña y no contradice el sesgo cercano a 0.
+
+Para dist, el coeficiente de sesgo es igual a 0.76 y la curtosis a 0.12. Esto significa que los datos están sesgados a la derecha y que la curtosis es muy cercana a la de una normal, por lo que la distribución es apenas leptocúrtica. Las medidas siguen el orden mediana (36), media (42.98) y luego rango medio (61), lo que confirma el sesgo a la derecha. El rango medio es el más alejado porque depende del máximo, 120, un valor atípico que también arrastra la media hacia arriba.
+
+Estos resultados son consistentes con los Q-Q plots y las pruebas de normalidad, dado que speed no muestra evidencia en contra de la normalidad, mientras que en dist la desviación se debe principalmente al sesgo y no a la curtosis.
+
+```{r}
+boxplot(datos$speed, col = "lightblue", main = "Box plot de velocidad", ylab = "Velocidad")
+```
+
+```{r}
+boxplot(datos$dist, col = "lightgreen",main = "Box plot de distancia", ylab = "Distancia")
+```
+
+En el box plot de speed, la mediana queda cerca del centro de la caja, que va de 12 a 19 aproximadamente, y los bigotes son de longitud parecida, sin valores atípicos. Esto indica una distribución aproximadamente simétrica, consistente con la normalidad.
+
+En el box plot de dist, la mediana queda más cerca de la parte baja de la caja, que va de 25 a 55 aproximadamente. El bigote superior es más largo y aparece un valor atípico en 120. Esto indica un sesgo a la derecha, consistente con el coeficiente de sesgo de 0.76.
+
+```{r}
+hist(datos$speed,freq=FALSE, ylim=c(0, 0.09))
+lines(density(datos$speed),col="red")
+curve(dnorm(x,mean=mean(datos$speed),sd=sd(datos$speed)), from=min(datos$speed), to=max(datos$speed), add=TRUE, col="blue",lwd=2)
+```
+
+```{r}
+hist(datos$dist,freq=FALSE, ylim=c(0, 0.02))
+lines(density(datos$dist),col="red")
+curve(dnorm(x,mean=mean(datos$dist),sd=sd(datos$dist)), from=min(datos$dist), to=max(datos$dist), add=TRUE, col="blue",lwd=2)
+```
+
+En el histograma de speed, la curva de densidad empírica sigue de cerca a la curva normal teórica, con una media y desviación estándar muy parecida que los datos. La mayor densidad se concentra entre 10 y 20, con una forma aproximadamente simétrica. La principal diferencia está en el centro: la curva empírica es más aplanada que la normal, lo cual es consistente con su curtosis negativa (−0.67). En general, la gráfica no contradice nada de lo anterior.
+
+En el histograma de dist, las curvas se diferencian más. La densidad empírica alcanza su pico cerca de 30, a la izquierda del pico de la normal (siendo cerca de 43), y presenta una cola más larga hacia la derecha. La barra más alta está entre 20 y 40, y las frecuencias disminuyen conforme aumenta la distancia. Este desplazamiento concuerda el sesgo a la derecha observado en el coeficiente de sesgo, el box plot y el Q-Q plot.
+
+**Conclusión**
+
+Con base en las cuatro pruebas de normalidad, los gráficos y las medidas descriptivas, con $\alpha$ = 0.05, se concluye que speed es comparable con una distribución normal y que dist no llega a serlo.
+
+Para speed, ninguna prueba rechazó H0. Shapiro-Wilk (p-value = 0.4576), Anderson-Darling (p-value = 0.6927), Lilliefors (p-value = 0.8068) y Jarque-Bera (p-value = 0.6696). Además, el Q-Q plot sigue bien la línea de referencia, el box plot es aproximadamente simétrico y no tiene valores atípicos, y la media (=15.4), la mediana (=15) y el rango medio (=14.5) son muy parecidos. Aunque esto no demuestra que speed sea normal, no hay evidencia en contra de la normalidad y es razonable tratarla como tal.
+
+Para dist, los resultados bastante divididos. Shapiro-Wilk (p-value = 0.0391) y Lilliefors (p-value = 0.04335) rechazaron H0, mientras que Anderson-Darling (p-value = 0.05021) y Jarque-Bera (p-value = 0.07315) no la rechazaron. Sin embargo, todos los valores p son bajos y el análisis descriptivo apunta en la misma dirección, donde el coeficiente de sesgo es 0.76, se cumple mediana \< media \< rango medio, el Q-Q plot presenta una curva visible, el histograma tiene una cola larga a la derecha y el box plot muestra un valor atípico en 120. Por lo tanto, se concluye que dist no sigue una distribución normal, debido principalmente a su sesgo a la derecha, aunque la evidencia estadística es moderada.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.

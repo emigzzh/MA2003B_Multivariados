@@ -1,0 +1,30 @@
+# R
+.Rhistory
+.RData
+.Rproj.user/
+.Ruserdata
+
+# renv (se versiona renv.lock, renv/activate.R y renv/settings.json)
+renv/library/
+renv/local/
+renv/cellar/
+renv/lock/
+renv/python/
+renv/sandbox/
+renv/staging/
+
+# Quarto / knitr
+.quarto/
+*_files/
+*_cache/
+*.tex
+*.log
+*.aux
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+/.quarto/
+**/*.quarto_ipynb

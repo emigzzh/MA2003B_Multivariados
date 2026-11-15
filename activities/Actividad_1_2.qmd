@@ -1,0 +1,405 @@
+---
+title: "Actividad 1.2 Normalidad univariada. Transformaciones para normalidad"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+library (moments)
+set.seed(42)
+```
+
+## **Parte 1**
+
+```{r}
+datos = cars
+```
+
+```{r}
+shapiro.test(datos$speed)
+shapiro.test(datos$dist)
+```
+
+Se aplica la prueba de Shapiro-Wilk a speed y dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son W = 0.97765, p-value = 0.4576. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son W = 0.95144, p-value = 0.0391. Como $p < 0.05$, se rechaza H0, por lo que hay evidencia estadística suficiente en contra de la normalidad. Sin embargo, el valor p está relativamente cerca de 0.05, así que la evidencia es moderada.
+
+```{r}
+library(nortest)
+ad.test(datos$speed)
+ad.test(datos$dist)
+```
+
+Se aplica la prueba de Anderson-Darling a speed y a dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son A = 0.26143, p-value = 0.6927. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son A = 0.74067, p-value = 0.05021. Como $p > 0.05$, no se rechaza H0, por lo que no hay evidencia suficiente en contra de la normalidad. No obstante, el valor p queda prácticamente en el límite, por lo que esta conclusión debe tomarse con precaución.
+
+Este resultado difiere del de Shapiro-Wilk, el cual sí rechazó H0 para dist. Ambos valores p están cerca de 0.05, por lo que la evidencia en contra de la normalidad de dist es no concluyente.
+
+```{r}
+lillie.test(datos$speed)
+lillie.test(datos$dist)
+```
+
+Se aplica la prueba de Kolmogorov-Smirnov con la corrección de Lilliefors a speed y a dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son D = 0.068539, p-value = 0.8068. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son D = 0.12675, p-value = 0.04335. Como $p < 0.05$, se rechaza H0, por lo que hay evidencia estadística suficiente en contra de la normalidad. Sin embargo, el valor p está relativamente cerca de 0.05, así que la evidencia es moderada. Este resultado coincide con el de Shapiro-Wilk, rechazando H0 para dist.
+
+```{r}
+jarque.test (datos$speed)
+jarque.test (datos$dist)
+```
+
+Se aplica la prueba de Jarque-Bera a speed y a dist, con H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05.
+
+Para speed, los resultados son JB = 0.80217, p-value = 0.6696. Como $p > 0.05$, no se rechaza H0. Esto no demuestra que los datos sean normales, sino que solo indica que no hay evidencia suficiente en contra de la normalidad. Para dist, los resultados son JB = 5.2305, p-value = 0.07315. Como $p > 0.05$, no se rechaza H0, por lo que no hay evidencia suficiente en contra de la normalidad con este nivel de significancia. Sin embargo, el valor p no está muy lejos de 0.05, por lo que esta conclusión debe tomarse con precaución.
+
+```{r}
+qqnorm(datos$speed)
+qqline(datos$speed, col = "red", lwd = 2)
+```
+
+```{r}
+qqnorm(datos$dist)
+qqline(datos$dist, col = "red", lwd = 2)
+```
+
+En el Q-Q plot de speed, los puntos siguen bien la línea de referencia en casi todo momento. Solo se observan pequeños suelos o escalones, debidos a los valores repetidos, y una ligera separación en los extremos, donde el valor más alto queda debajo de la línea. Como no se forma una curva clara de sesgo, el gráfico no muestra un alejamiento importante de la normalidad, lo cual es consistente con que ninguna de las pruebas rechazó H0 para speed.
+
+En el Q-Q plot de dist, los puntos forman una ligera curva, donde varios quedan arriba de la línea en ambas colas y un poco debajo en el centro. La cola inferior indica que los valores bajos son menos extremos de lo esperado en una normal, mientras que la cola superior muestra valores altos más extremos de lo esperado, sobre todo el máximo. Este patrón sugiere un sesgo a la derecha, lo cual ayuda a explicar por qué Shapiro-Wilk y Lilliefors rechazaron H0 para dist, mientras que Anderson-Darling y Jarque-Bera no.
+
+```{r}
+library(e1071)
+
+cat("El coeficiente de sesgo para speed de cars es igual a ", skewness(datos$speed), "\n")
+cat("El coeficiente de curtosis para speed de cars es igual a ", kurtosis(datos$speed), "\n\n")
+
+cat("El coeficiente de sesgo para dist de cars es igual a ", skewness(datos$dist), "\n")
+cat("El coeficiente de curtosis para dist de cars es igual a ", kurtosis(datos$dist), "\n\n")
+```
+
+```{r}
+cat("Medidas de speed de cars \n")
+cat("Media ", mean(datos$speed), "\n")
+cat("Mediana ", median(datos$speed), "\n")
+cat("Rango medio ", (min(datos$speed)+max(datos$speed))/2, "\n\n")
+
+cat("Medidas de dist de cards \n")
+cat("Media =", mean(datos$dist), "\n")
+cat("Mediana =", median(datos$dist), "\n")
+cat("Rango medio =", (min(datos$dist)+max(datos$dist))/2, "\n")
+```
+
+Para speed, el coeficiente de sesgo es igual a −0.11 y la curtosis a −0.67. Esto significa que los datos son casi simétricos, con un sesgo leve a la izquierda, y que la distribución es platicúrtica, con colas más ligeras que las de una normal. La media (15.4), la mediana (15) y el rango medio (14.5) son muy parecidos, lo que respalda esta casi simetría. Aunque la media es un poco mayor que la mediana, esa diferencia es muy pequeña y no contradice el sesgo cercano a 0.
+
+Para dist, el coeficiente de sesgo es igual a 0.76 y la curtosis a 0.12. Esto significa que los datos están sesgados a la derecha y que la curtosis es muy cercana a la de una normal, por lo que la distribución es apenas leptocúrtica. Las medidas siguen el orden mediana (36), media (42.98) y luego rango medio (61), lo que confirma el sesgo a la derecha. El rango medio es el más alejado porque depende del máximo, 120, un valor atípico que también arrastra la media hacia arriba.
+
+Estos resultados son consistentes con los Q-Q plots y las pruebas de normalidad, dado que speed no muestra evidencia en contra de la normalidad, mientras que en dist la desviación se debe principalmente al sesgo y no a la curtosis.
+
+```{r}
+boxplot(datos$speed, col = "lightblue", main = "Box plot de velocidad", ylab = "Velocidad")
+```
+
+```{r}
+boxplot(datos$dist, col = "lightgreen",main = "Box plot de distancia", ylab = "Distancia")
+```
+
+En el box plot de speed, la mediana queda cerca del centro de la caja, que va de 12 a 19 aproximadamente, y los bigotes son de longitud parecida, sin valores atípicos. Esto indica una distribución aproximadamente simétrica, consistente con la normalidad.
+
+En el box plot de dist, la mediana queda más cerca de la parte baja de la caja, que va de 25 a 55 aproximadamente. El bigote superior es más largo y aparece un valor atípico en 120. Esto indica un sesgo a la derecha, consistente con el coeficiente de sesgo de 0.76.
+
+```{r}
+hist(datos$speed,freq=FALSE, ylim=c(0, 0.09))
+lines(density(datos$speed),col="red")
+curve(dnorm(x,mean=mean(datos$speed),sd=sd(datos$speed)), from=min(datos$speed), to=max(datos$speed), add=TRUE, col="blue",lwd=2)
+```
+
+```{r}
+hist(datos$dist,freq=FALSE, ylim=c(0, 0.02))
+lines(density(datos$dist),col="red")
+curve(dnorm(x,mean=mean(datos$dist),sd=sd(datos$dist)), from=min(datos$dist), to=max(datos$dist), add=TRUE, col="blue",lwd=2)
+```
+
+En el histograma de speed, la curva de densidad empírica sigue de cerca a la curva normal teórica, con una media y desviación estándar muy parecida que los datos. La mayor densidad se concentra entre 10 y 20, con una forma aproximadamente simétrica. La principal diferencia está en el centro: la curva empírica es más aplanada que la normal, lo cual es consistente con su curtosis negativa (−0.67). En general, la gráfica no contradice nada de lo anterior.
+
+En el histograma de dist, las curvas se diferencian más. La densidad empírica alcanza su pico cerca de 30, a la izquierda del pico de la normal (siendo cerca de 43), y presenta una cola más larga hacia la derecha. La barra más alta está entre 20 y 40, y las frecuencias disminuyen conforme aumenta la distancia. Este desplazamiento concuerda el sesgo a la derecha observado en el coeficiente de sesgo, el box plot y el Q-Q plot.
+
+**Conclusión**
+
+Con base en las cuatro pruebas de normalidad, los gráficos y las medidas descriptivas, con $\alpha$ = 0.05, se concluye que speed es comparable con una distribución normal y que dist no llega a serlo.
+
+Para speed, ninguna prueba rechazó H0. Shapiro-Wilk (p-value = 0.4576), Anderson-Darling (p-value = 0.6927), Lilliefors (p-value = 0.8068) y Jarque-Bera (p-value = 0.6696). Además, el Q-Q plot sigue bien la línea de referencia, el box plot es aproximadamente simétrico y no tiene valores atípicos, y la media (=15.4), la mediana (=15) y el rango medio (=14.5) son muy parecidos. Aunque esto no demuestra que speed sea normal, no hay evidencia en contra de la normalidad y es razonable tratarla como tal.
+
+Para dist, los resultados bastante divididos. Shapiro-Wilk (p-value = 0.0391) y Lilliefors (p-value = 0.04335) rechazaron H0, mientras que Anderson-Darling (p-value = 0.05021) y Jarque-Bera (p-value = 0.07315) no la rechazaron. Sin embargo, todos los valores p son bajos y el análisis descriptivo apunta en la misma dirección, donde el coeficiente de sesgo es 0.76, se cumple mediana \< media \< rango medio, el Q-Q plot presenta una curva visible, el histograma tiene una cola larga a la derecha y el box plot muestra un valor atípico en 120. Por lo tanto, se concluye que dist no sigue una distribución normal, debido principalmente a su sesgo a la derecha, aunque la evidencia estadística es moderada.
+
+## **Parte 2**
+
+### Box-Cox
+
+De punto de partida, se tiene que tomar en cuenta que $X,Y > 0$. En la parte 1 se muestra en los gráficos que no hay valores ceros o negativos. Adicionalmente, no se encontró evidencia en contra de la normalidad de speed, por lo que X se mantiene sin transformar y solo se transforma la distancia.
+
+```{r}
+library(MASS)
+Y = datos$dist
+X = datos$speed
+model = lm(Y ~ X)
+bc = boxcox(model)
+```
+
+```{r}
+l = bc$x[which.max(bc$y)]
+cat("lambda = ", l)
+```
+
+El valor exacto de $\lambda$ es 0.424. Se selecciona $\lambda$ = 0.5 como valor aproximado porque difiere del exacto en aproximadamente 0.08 y conduce a una transformación más simple, por lo que se manejan las transformaciones:
+
+```{r}
+Y_exacta = (Y^l-1)/l
+Y_aprox = Y^0.5
+```
+
+Estas ecuaciones son
+
+$$Y_1=\frac{Y^{0.424}-1}{0.424}$$
+
+$$Y_2=\sqrt Y$$
+
+```{r}
+#| fig-width: 8
+#| fig-height: 12
+
+par(mfrow=c(3,1))
+hist(Y_exacta,col=0,main="Y con lambda exacta")
+hist(Y_aprox,col=0,main="Y con lambda aproximada")
+hist(Y,col=0,main="Y Original")
+```
+
+```{r}
+library(e1071)
+summary(Y_exacta)
+cat("Curtosis ", kurtosis(Y_exacta), "\n")
+cat("Sesgo", skewness(Y_exacta), "\n\n")
+
+summary(Y_aprox)
+cat("Curtosis ", kurtosis(Y_aprox), "\n")
+cat("Sesgo", skewness(Y_aprox), "\n\n")
+
+summary(Y)
+cat("Curtosis ", kurtosis(Y), "\n")
+cat("Sesgo", skewness(Y), "\n\n")
+```
+
+```{r}
+shapiro.test(Y_exacta)
+ad.test(Y_exacta)
+lillie.test(Y_exacta)
+jarque.test(Y_exacta)
+```
+
+```{r}
+shapiro.test(Y_aprox)
+ad.test(Y_aprox)
+lillie.test(Y_aprox)
+jarque.test(Y_aprox)
+```
+
+```{r}
+boxplot(Y_exacta, horizontal = TRUE,col="pink", main="Boxplot de Y con lambda exacta")
+```
+
+```{r}
+boxplot(Y_aprox, horizontal = TRUE,col="green", main="Boxplot de Y con lambda aproximada")
+```
+En los datos originales, el mínimo es 2 y el máximo 120. En la transformación exacta, el rango pasa a [0.81, 15.61], con distancias a la mediana (8.42) de 7.62 hacia abajo y 7.19 hacia arriba. En la aproximada, el rango pasa a [1.41, 10.95], con distancias a la mediana (6.00) de 4.59 hacia abajo y 4.95 hacia arriba.
+
+Las transformaciones exacta y aproximada redujeron el peso de la cola derecha de dist. Estas comprimen más los valores altos que los bajos, por lo que el valor de 120 atípico en los datos originales dejó de aparecer como atípico. Sin embargo, esa misma compresión hizo que el valor mínimo original quedara separado del resto y apareciera como un posible atípico en el extremo izquierdo de ambos boxplots.
+
+No obstante, este dato no afecta severamente la distribución. Todas las pruebas de normalidad aplicadas a las transformaciones obtuvieron valores p mayores que $\alpha$ = 0.05 con un margen amplio (casi todas con $p>0.95$ y la más baja con 0.82), por lo que no se rechaza H0 y no hay evidencia suficiente en contra de la normalidad.
+
+Asimismo, los estadísticos descriptivos respaldan esta conclusión. La media y la mediana quedaron cercanas tanto en la transformación exacta (8.71 y 8.42) como en la aproximada (6.24 y 6.00). Además, el sesgo pasó de 0.76 en los datos originales a −0.17 y −0.02, respectivamente, lo que indica distribuciones casi simétricas. La curtosis también se mantuvo baja, con valores de −0.19 y −0.31.
+
+Por lo tanto, se concluye que no es necesario modificar la base de datos ni volver a calcular $\lambda$.
+
+**Comparativa**
+
+Dado que las gráficas de ambas transformaciones se observan muy similares a una distribución normal y, sin dar preferencia a la curtosis ni al sesgo, no hay una diferencia suficiente para elegir una sobre otra por su forma. Por ello, se inclina la decisión a una transformación aproximada, ya que la raíz cuadrada es más simple, pues facilita la interpretación de los resultados y permite despejar con mayor facilidad la distancia en el modelo final.
+
+### Yeo-Johnson
+
+```{r}
+library(VGAM)
+
+lp = seq(-2, 2, 0.001) # Todos los valores de lambda -2 a 2
+nlp = length(lp)
+n = length(Y)
+D = matrix(as.numeric(NA),ncol=2,nrow=nlp)
+d = NA
+
+for (i in 1:nlp){
+  d = yeo.johnson(Y, lambda = lp[i])
+  p = ad.test(d)
+  D[i,] = c(lp[i],p$p.value)
+}
+
+N=as.data.frame(D)
+colnames(N) = c("Lambda", "Valor-p")
+
+plot(N$Lambda,N$`Valor-p`, type="l",
+  col="darkred", lwd=3,
+  xlab="Lambda",
+  ylab="Valor p (Normalidad)")
+```
+
+```{r}
+G=data.frame(subset(N,N$`Valor-p`==max(N$`Valor-p`)))
+G
+```
+
+Con una lambda igual a 0.438, la ecuación resultante de la transformación Yeo-Johnson (Y_yj) exacta es
+
+$$Y_3=\frac{(Y+1)^{0.438}-1}{0.438}$$
+Esta forma aplica para $Y \geq 0$
+
+```{r}
+#install.packages("VGAM")
+library(VGAM)
+Y_yj = yeo.johnson(Y, lambda = G$Lambda[1])
+```
+
+```{r}
+hist(Y_yj,col=0,main="Y con Transformación de Yeo-Johnson")
+```
+
+```{r}
+library(e1071)
+summary(Y_yj)
+cat("Curtosis ", kurtosis(Y_yj), "\n")
+cat("Sesgo", skewness(Y_yj), "\n\n")
+```
+
+```{r}
+shapiro.test(Y_yj)
+ad.test(Y_yj)
+lillie.test(Y_yj)
+jarque.test(Y_yj)
+```
+
+```{r}
+boxplot(Y_yj, horizontal = TRUE,col="coral", main="Boxplot de Y con lambda de Yeo-Johnson")
+```
+
+Al interpretar los resultados de Yeo-Johnson, se observa que los datos transformados se comportan de forma muy similar a una distribución normal. Similar a los casos anteriores, las cuatro pruebas de normalidad (usando H0: los datos siguen una distribución normal, H1: no siguen una distribución normal y $\alpha$ = 0.05) obtuvieron valores p mayores que la significancia, siendo Shapiro-Wilk (W = 0.993, p-value = 0.9911), Anderson-Darling (A = 0.13282, p-value = 0.979), Lilliefors (D = 0.062108, p-value = 0.9005) y Jarque-Bera (JB = 0.13843, p-value = 0.9331). Por lo tanto, no se rechaza H0 y no hay evidencia suficiente en contra de la normalidad. No obstante, estos valores p deben tomarse con precaución, ya que $\lambda$ se eligió para maximizar el valor p, deliberadamente favoreciendo el resultado de la prueba desde un inicio.
+
+Adicionalmente, los estadísticos descriptivos reflejan este resultado de las pruebas. La media y la mediana son cercanas, y el sesgo de −0.087 indica una distribución casi simétrica. La curtosis de −0.296 se mantiene baja, por lo que la distribución es ligeramente platicúrtica. Además, el histograma muestra una forma aproximada de campana y colas similares a ambos lados. En el boxplot, el valor de 120 deja de ser atípico, mientras que el valor mínimo original aparece como un posible atípico en el extremo izquierdo, igual que en las transformaciones anteriores. Dado que las pruebas y los estadísticos descriptivos no muestran un alejamiento importante de la normalidad, este dato no afecta severamente la distribución y no se ve necesario modificar la base de datos.
+
+**Comparativa**
+
+Nuevamente comparando las transformaciones obtenidas, la práctica y la más económica es la aproximada, siendo $Y_2 = \sqrt{Y}$. Las transformaciones exacta, aproximada y de Yeo-Johnson presentan un comportamiento muy similar al de una distribución normal con valores bajos de sesgo y curtosis. Cabe mencionar que la raíz cuadrada no requiere un valor decimal de $\lambda$ ni sumar +1, lo que facilita su interpretación y permite despejar la distancia con mayor facilidad. Por lo tanto, se selecciona $Y_2 = \sqrt{Y}$ como la mejor transformación para el modelo de regresión. Es el modelo más simple que no pierde normalidad de forma importante comparado a las alternativas exactas, aún con las pruebas de normalidad y los estadísticos calculados.
+
+### Modelo de Regresión
+
+Usando
+
+$$Y_2=\sqrt Y$$ el modelo lineal termina siendo
+
+```{r}
+model2 = lm(Y_aprox ~ X)
+model2
+```
+
+Se usan dichos coeficientes del nuevo modelo lineal con la transformación $$\sqrt Y=1.2771+0.3224X$$ Graficando los datos y la recta del modelo, se tiene
+
+```{r}
+plot(X, Y_aprox,
+     xlab = "Velocidad", ylab = "Y transformada con la aproximación",
+     main = "Modelo transformado")
+abline(model2, col = "red", lwd = 2)
+```
+
+```{r}
+summary(model2)
+cor.test(X, Y_aprox)
+```
+
+Con $\alpha$ = 0.05, el modelo $\sqrt{Y} = 1.2771 + 0.3224X$ resulta significativo.
+
+Para el intercepto, con H0: $\beta_0 = 0$, se obtuvo t = 2.636 y p-value = 0.0113, por lo que se rechaza H0. Para la velocidad, con H0: $\beta_1 = 0$, se obtuvo t = 10.825 y p-value = 1.77e-14, por lo que también se rechaza H0. Esto indica que la velocidad tiene una relación lineal significativa con $\sqrt{Y}$, donde por cada unidad adicional de velocidad, $\sqrt{Y}$ aumenta en promedio 0.3224.
+
+Para la significancia conjunta, con H0: $\beta_1 = 0$, se obtuvo F = 117.2 con 1 y 48 grados de libertad, y p-value = 1.773e-14, por lo que se rechaza H0 y el modelo es significativo en conjunto.
+
+Para correlación, con H0: $\rho = 0$ (correlación nula), se obtuvo r = 0.8423 y p-value = 1.773e-14, por lo que se rechaza H0. Existe una correlación lineal positiva, fuerte y significativa entre la velocidad y $\sqrt{Y}$, con un intervalo de confianza del 95% de \[0.7366, 0.9078\]. Además, el coeficiente de determinación $R^2$ = 0.7094 indica que la velocidad explica en gran medida la variación de $\sqrt{Y}$.
+
+```{r}
+#install.packages("lmtest")
+library(lmtest)
+
+res = residuals(model2)
+n = length(res)
+p = length(coef(model2))
+
+# Normalidad
+shapiro.test(res)
+ad.test(res)
+
+bptest(model2)# Homocedasticidad
+dwtest(model2) # Independencia
+```
+
+```{r}
+#| fig-width: 8
+#| fig-height: 8
+
+par(mfrow = c(2, 2))
+plot(model2)
+```
+
+Para la normalidad de los residuos, con H0: los residuos siguen una distribución normal y $\alpha$ = 0.05, Shapiro-Wilk (p-value de 0.3143) y Anderson-Darling (p-value de 0.3551) no rechazan H0. El Q-Q plot lo respalda, ya que los puntos siguen de cerca la línea de referencia, con una ligera separación en la observación 23. En general los extremos llegan a realizar ligeramente la forma de una cuna.
+
+Con H0: los residuos tienen varianza constante, H1: su varianza no es constante y $\alpha$ = 0.05, la prueba de Breusch-Pagan (BP = 0.011192, df = 1, p-value = 0.9157) no rechaza H0. Por lo tanto, no hay evidencia suficiente de heterocedasticidad. Las gráficas Residuals vs Fitted y Scale-Location concuerdan con este resultado, dado que los puntos se distribuyen sin un patrón muy claro y la línea de tendencia se mantiene casi plana.
+
+Para la independencia, con H0: los residuos no presentan autocorrelación, la prueba de Durbin-Watson (DW = 1.9417, p-value = 0.3609) no rechaza H0.
+
+Analizando los datos atípicos e influyentes, se nota que la observación 23 es un potencial dato atípico con un residuo estandarizado cercano a 3. Las observaciones 3 y 49 también destacan en Residuals vs Leverage, pero ninguna se acerca a la línea de distancia de Cook de 0.5, por lo que no se detecta una influencia severa.
+
+El modelo cumple los supuestos evaluados y no es necesario eliminar observaciones, por lo que se considera válido.
+
+Finalmente, para obtener el modelo no lineal se despeja la distancia elevando al cuadrado ambos lados del modelo transformado
+
+$$\sqrt{Y} = 1.2771 + 0.3224X$$ $$Y = (1.2771 + 0.3224X)^2$$ $$Y = 1.6310 + 0.8235X + 0.1039X^2$$
+
+Esto describe una relación no lineal entre la distancia y la velocidad.
+
+```{r}
+b0 = coef(model2)[1]
+b1 = coef(model2)[2]
+
+plot(X, Y, xlab = "Velocidad", ylab = "Distancia", main = "Modelo no lineal: distancia vs velocidad")
+curve((b0 + b1 * x)^2, add = TRUE, col = "red", lwd = 2)
+```
+La curva es creciente y sigue la tendencia general de los datos, aunque algunos puntos se alejan de ella, como posiblemente las observaciones 23 y 49.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+Se utilizó IA
+
+- Herramienta: Claude
+- Uso realizado: Repaso de términos y pruebas para revisar la validez y significancia del modelo (desconocimiento de pruebas y algunos términos dado que no lo vi en mi clase de Estadística MA1031)
+- Secciones donde se utilizó: Última parte, validando el modelo lineal obtenido
+- Validación realizada por los estudiantes: Búsqueda en recursos en línea, documentación de R, PDFs y presentaciones de clase recuperadas de compañeros
+
+Confirmo de que revisé, verifiqué y que asumo la responsabilidad del contenido final entregado.

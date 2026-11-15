@@ -1,0 +1,131 @@
+---
+title: "Actividad 1.6 Combinaciones lineales y Validación de la Normal Multivariada"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema 1**
+
+Resuelto a mano al final del documento.
+
+## **Problema 2**
+
+Explore los resultados del siguiente código y dé una interpretación (se sugiere intersertarlo en un trozo de R en Rmarkdown para que dé varias ventanas de salida de resutados): 
+
+```{r}
+library(MVN)
+set.seed(42)
+x = rnorm(100, 10, 2)
+y = rnorm(100, 10, 2)
+datos = data.frame(x,y)
+```
+
+```{r}
+# Prueba de Henze-Zirkler con mvn()
+resultado <- mvn(datos, mvn_test = "hz")
+
+# plot(resultado, type = "persp") genera un gráfico plotly (HTML) que no se
+# puede incluir en PDF; se reproduce con gráficos base usando la misma
+# estimación de densidad kernel (MASS::kde2d).
+dens <- MASS::kde2d(datos$x, datos$y, n = 50)
+persp(dens$x, dens$y, dens$z,
+      theta = 30, phi = 25, expand = 0.6,
+      col = "lightblue", border = "grey40", ticktype = "detailed",
+      xlab = "x", ylab = "y", zlab = "Densidad",
+      main = "Densidad bivariada estimada")
+```
+
+```{r}
+contour(dens$x, dens$y, dens$z,
+        xlab = "x", ylab = "y", main = "Contorno de la densidad bivariada")
+points(datos$x, datos$y, pch = 19, cex = 0.5, col = "grey50")
+```
+
+
+```{r}
+#En otro chunck escribe los resultados:
+summary(resultado)
+```
+
+**Conclusiones con Interpretación**
+
+Se simularon 100 observaciones de dos variables independientes $X, Y \sim N(10, 2^2)$, por lo que se conoce que el vector $(X, Y)$ sigue una distribución normal bivariada. 
+
+- Prueba de Henze-Zirkler: usando $H_0$ los datos provienen de una normal multivariada. Se obtuvo un estadístico de 0.446 con valor p de 0.718. Como el valor p es mayor que $\alpha = 0.05$, no se rechaza $H_0$: no hay evidencia en contra de la normalidad bivariada.
+- Pruebas univariadas (Anderson-Darling): los valores p son 0.253 para $x$ y 0.454 para $y$, ambos mayores que 0.05, así que cada variable por separado es consistente con una normal. Esto es una condición necesaria para la normalidad multivariada.
+- Estadísticos descriptivos: las medias (10.18 y 9.79) y las desviaciones estándar (1.83 y 1.93) están muy cerca de los valores teóricos 10 y 2. En $x$ la asimetría (0.06) y la curtosis (2.84) son cercanas a las de una normal (0 y 3). En $y$ se observa una ligera asimetría positiva (0.64) y una curtosis de 3.66, pero las pruebas no la consideran significativa. Entonces, con $n = 100$ es variación muestral esperable.
+- Gráfico de curva: la densidad estimada tiene forma de campana con un único pico alrededor del punto (10, 10).
+- Gráfico de contorno: las curvas de nivel son aproximadamente circulares y concéntricas alrededor de (10, 10), cercanamente. Los contornos alejados pierden la forma circulas.
+
+La prueba formal y los gráficos indican que los datos son consistentes con una distribución normal bivariada.
+
+## **Problema 3**
+
+Un periódico matutino enumera los siguientes precios de autos usados para un compacto extranjero con edad medida en años y precio en venta medido en miles de dólares. 
+
+```{r}
+x1 = c(1, 2, 3, 3, 4, 5, 6, 8, 9, 11)
+x2 = c(18.95, 19.00, 17.95, 15.54, 14.00, 12.95, 8.94, 7.49, 6.00, 3.99)
+
+plot(x1, x2, asp = 1, xlab = "x1", ylab = "x2", pch = 19)
+```
+Juzgando el sentido y la relación de las variables en los datos, es visible que la correlación entre x1 y x2 será negativa y alta. La relación lineal es sumamente visible, donde incrementar x1, disminuye x2.
+
+Calculando las distancias de Mahalanobis
+$$(x_j-\bar x)' S^{-1}(x_j-\bar x)$$
+
+```{r}
+n = length(x1)
+X = matrix(c(x1, x2), ncol = 2)
+barX = matrix(rep(colMeans(X), n), ncol = 2, byrow = TRUE)
+S = cov(X)
+mahalanobis_dist = (X-barX) %*% solve(S) %*% t(X-barX)
+```
+```{r}
+diag(mahalanobis_dist)
+```
+
+Esa distancia mide que tan lejos se encuentra cada punto del centro de los datos. Usando un contorno de probabilidad del 50% estimado de la normal bivariada, vemos cuál es la proporción de datos encerrados.
+```{r}
+mean(diag(mahalanobis_dist) <= qchisq(0.5, df = 2))
+```
+Exactamente es la mitad de estos.
+
+```{r}
+# Ordenados de menor a mayor
+d2 = sort(diag(mahalanobis_dist))
+
+# Cuantiles teóricos de chi-cuadrada con p = 2 g.l.
+n = nrow(X)
+j = 1:n
+q_chi = qchisq((j - 0.5) / n, df = 2)
+
+# Tabla
+tabla <- data.frame(Dato = j, mahalanobis_ordenado = round(d2, 2), q_chi = round(q_chi, 2))
+tabla
+```
+
+```{r}
+plot(q_chi, d2,
+     xlab = 'q_chi',
+     ylab = 'mahalanobis_ordenado',
+     main = "QQplot",
+     pch = 19, asp = 1)
+abline(0, 1, col = "red", lty = 2)
+```
+Los puntos quedan muy cerca de la recta y = x, con una correlación de 0.96 entre las distancias de la tabla (mahalanobis_ordenado) y los cuantiles (q_chi). Solo el último punto (4.22 comparado a 5.99) cae por debajo de la recta, donde esto indica una cola ligeramente más corta de lo esperado. Con solo 10 datos, una desviación así es considerablemente habitual, por lo que es razonable suponer que los datos siguen una distribución normal bivariada. Esto concuerda con el inciso anterior, donde el 50 % de los puntos cayó dentro del contorno del 50 %.

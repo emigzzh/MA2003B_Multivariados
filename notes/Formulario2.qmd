@@ -1,0 +1,10 @@
+---
+title: "Formulario2"
+format: html
+---
+
+# Interdependencia
+
+
+# Dependencia
+

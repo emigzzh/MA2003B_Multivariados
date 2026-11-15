@@ -1,0 +1,8 @@
+project:
+  output-dir: output
+  render:
+    - activities/*.qmd
+    - notes/*.qmd
+    - "!notes/Formulario2.qmd"
+
+format: pdf
