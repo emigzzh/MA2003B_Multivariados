@@ -1,0 +1,324 @@
+---
+title: "Actividad 2.3. Regresión lineal múltiple"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema 1**
+
+Analiza la base datosRes.csv en donde se describen los datos recolectados en experimento realizado para estudiar la relación de la resistencia al desprendimiento de un alambre adherido (una medida de la cantidad de fuerza que se requiere para romper la unión) con algunas de las variables en un proceso de manufactura de semiconductores. Encuentra el mejor modelo de regresión múltiple que explique la variable dependiente.
+
+Se entiende que la resistencia es la variable dependiente.
+
+```{r}
+library(readr)
+df = read_csv(here::here('data', 'datosRes-1.csv'),show_col_types = FALSE)
+head(df, 5)
+```
+
+```{r}
+y = df$Resistencia
+x1 = df$Longitud
+x2 = df$`Altura matriz`
+x3 = df$`Altura poste`
+x4 = df$`Altura amarre`
+```
+
+### Análisis exploratorio
+
+Se analizan las variables independientes y dependientes.
+
+```{r}
+datos = data.frame(y, x1, x2, x3, x4)
+summary(datos)
+```
+
+A primera vista, el resumen de medidas de posición estadística no parece mostrar valores muy extremos en los mínimos y máximos.
+
+**Gráficos de dispersión entre variables**
+
+```{r}
+#| fig-height: 5
+pairs(datos,
+      labels = c("y: Resistencia", "x1: Longitud", "x2: Altura matriz", "x3: Altura poste", "x4: Altura amarre"),
+      pch = 19, col = "steelblue",
+      main = "Gráficos de dispersión")
+```
+
+Es posible que al modelar la regresión lineal múltiple, la longitud sea el predictor que mejor explique la resistencia y su parámetro sea el más significativo de todos. Observando las gráficas, los puntos siguen un patrón lineal muy marcado para $y\sim x_1$. Otras variables, como x3 y x4, muestran una relación positiva con la dependiente y con el gráfico de dispersión.
+
+**Matriz de correlación**
+
+```{r}
+round(cor(datos), 3)
+```
+
+$y$ y $x_1$ tienen una correlación de 0.982, siendo positiva y muy fuerte. En el gráfico de dispersión se ven casi alineados sobre una recta, esto refuerza la misma idea de antes. La longitud parece ser la variable que más explica la resistencia.
+
+$y$ y $x_2$ tienen una correlación de 0.493, positiva y moderada. Hay una tendencia creciente, pero los puntos están mucho más dispersos.
+
+$x_3$ y $X_4$ también tienen una correlación alta con la dependiente $y$. $x_2$ es la menor de todas.
+
+$x_1$ y $x_3$ tienen una correlación de 0.795, positiva y fuerte. Esto es una nota para posteriormente realizar un análisis de multicolinealidad y verificar que no afecte el modelo lineal. Lo mismo se puede decir para los predictores $x_3$ y $x_4$ (0.779).
+
+**Boxplots e histogramas**
+
+```{r}
+#| fig-height: 5
+#| fig-width: 10
+par(mfrow = c(1, 5))
+boxplot(y, main = "y: Resistencia", col = "slateblue1")
+boxplot(x1, main = "x1: Longitud", col = "lightgreen")
+boxplot(x2, main = "x2: Altura matriz", col = "lightpink")
+boxplot(x3, main = "x3: Altura poste", col = "lightyellow")
+boxplot(x4, main = "x4: Altura amarre", col = "lightblue")
+```
+
+```{r}
+#| fig-height: 5
+#| fig-width: 12
+par(mfrow = c(1, 5))
+hist(y, main = "y: Resistencia", xlab = "", col = "slateblue1")
+hist(x1, main = "x1: Longitud", xlab = "",col = "lightgreen")
+hist(x2, main = "x2: Altura matriz", xlab = "",col = "lightpink")
+hist(x3, main = "x3: Altura poste", xlab = "",col = "lightyellow")
+hist(x4, main = "x4: Altura amarre", xlab = "",col = "lightblue")
+par(mfrow = c(1, 1))
+```
+
+Podemos ver lo siguiente: - y (Resistencia) tiene un sesgo a la derecha, mediana de approx. 24, la mayoría entre 10 y 40, con un valor atípico cerca de 70. - x1 (Longitud) presenta un sesgo a la derecha, mediana de approx. 8, rango de 1 a 20, sin atípicos. - x2 (Altura matriz) tiene distribución más simétrica, con rango de approx. 50 a 600 y mediana cerca de 360. Es la de mayor escala, lo que implicará que su coeficiente posiblemente será el más pequeño. - x3 es discreta, concentrada en 1 y 2, con un atípico en 4. - x4 es discreta, muy concentrada en 1, con pocas observaciones en 3 y una atípica en 4. Esas pocas observaciones pueden influir mucho en su coeficiente.
+
+Ninguna variable es claramente normal.
+
+## **Modelo de Regresión Lineal Múltiple (manualmente)**
+
+```{r}
+y = y #Los datos de antes de resistencia
+x = cbind(x1,x2,x3,x4)
+n = length(y)
+p = ncol(x)
+
+Phi = cbind(1,x)
+D2 = solve(t(Phi) %*% Phi)
+A = D2 %*% t(Phi)
+H = Phi %*% A
+
+beta_hat = A %*% y # Estimadores puntuales de coeficientes
+y_hat = H %*% y 
+
+sse = sum((y-y_hat)^2) # Se busca max(Likelihood)
+sst = sum((y-mean(y))^2)
+ssr = sst-sse
+
+sigma2_hat = sse/(n-p-1)
+R2 = 1 - sse/sst # Comparación de suma de cuadrados
+R2_aj = 1 - (sse/(n-p-1)) / (sst/(n-1)) # Comparación de varianzas
+
+# Intervalos de confianza por coeficiente
+se_beta = sqrt(diag(sigma2_hat * D2))
+alpha = 0.05
+t_crit = qt(1 - alpha/2, df = n-p-1)
+IC = cbind(inf = beta_hat - t_crit * se_beta, sup = beta_hat + t_crit * se_beta)
+
+# Prueba F global
+# H0: Todos los parámetros son iguales que 0
+# H1: Al menos un parámetro es distinto de 0
+# Si pF < alpha, se rechaza H0
+f = (ssr/p) / (sse/(n-p-1))
+pF = 1 - pf(f, p, n-p-1) # pF = PF(F >= f) es cola derecha
+```
+
+```{r}
+# Intervalos de confianza de parámetros
+cbind(beta_hat, IC)
+```
+
+```{r}
+c(R2 = R2, R2_aj = R2_aj, `est. f` = f, p = pF)
+```
+
+Se realiza el modelo de la regresión lineal múltiple a mano por efectos de práctica. Con todos los estadísticos calculados anteriormente, el objetivo es principalmente la comparación con el comando de R. Estos números se analizan posteriormente. Dicho esto, la regresión obtenido fue:
+
+$$\hat y = 1.068+2.484x_1+0.009x_2+0.622x_3+2.294x_4$$
+
+## **Modelo de Regresión Lineal Múltiple (comandos R)**
+
+```{r}
+model = lm(y~x1+x2+x3+x4)
+summary(model)
+```
+
+De entrada, vemos que los resultados del comando `lm(y ~ x1+x2+x3+x4)` arroja lo mismo que lo manual. 
+
+Entendiendo el resumen, note primero de todo el p-value de los parámetros de la regresión. Usando una significancia de 0.05, vemos que x3 se supera este umbral, así que no es significativo. Esto es consistente con su intervalo de confianza (-1.069, 2.314), el cual contiene al 0 por un margen considerable relativo. Esto incentiva la realización de un segundo modelo sin considerar $x_3$.
+
+Adicionalmente, se observa un coeficiente de determinación $R^2$ de 0.989 y estadístico de prueba Fisher $f=490.63$, con p-value de 2.2e-16. Usando la H0: Todos los parámetros son iguales a 0, con el p-value dado se rechaza H0 y se determina que al menos un parámetro es distinto de 0. Esto muestra la significancia del modelo, sin embargo, se contruye a continuación una neuva regresión sin el predictor $x_3$ con el fin de atender el problema anterior. 
+
+## **Mejor Modelo Ajustado**
+
+```{r}
+model2 = lm(y ~ x1+x2+x4)
+summary(model2)
+```
+
+```{r}
+anova(model2, model)
+```
+```{r}
+confint(model2)
+```
+
+El nuevo modelo muestra un estadístico de prueba de Fisher de 667, considerablemente mayor al anterior. Asimismo, $R^2$ disminuye en muy poca medida, pero esto es normal porque al eliminar variables, al modelo se le quita información que le permite ajustarse aún más a la variable dependiente. Para evaluar la economía del modelo, observamos como $R^2$ ajustada pasa de 0.9879 a 0.9881 y el error estándar residual pasa de 1.755 a 1.738. El cambio es maginalmente mejor, al aumentar $R^2$, esto indica que $x_3$ no aportada información suficiente para justificar su inclusión.
+
+Usando una significancia del 0.05, se observa que ningún p-value supera este corte y ningún IC contiene al 0, exceptuando al intercepto.
+
+Para seleccionar el mejor modelo, se realiza una prueba de ANOVA entre el modelo completo (x1, x2, x3 y x4) y el modelo reducido sin x3. Esta prueba compara la suma de cuadrados del error de ambos modelos, con las hipótesis H0: b_3 = 0 (el modelo reducido es suficiente) y H1: b_3 != 0 (x3 aporta al modelo).
+
+Al eliminar x3, la suma de cuadrados del error aumentó apenas de 61.60 a 63.41, con un estadístico F = 0.589 y un p-value 0.4518. Como el valor p es mayor que una significancia de 0.05, no se rechaza H0: incluir x3 no mejora significativamente el ajuste del modelo.
+
+Se procede al resto del análisis con el nuevo modelo.
+
+$$\hat y=1.367+2.535x_1+0.009x_2+2.599x_4$$
+
+No aplicamos el scatterplot3D dado que el modelo final tiene 3 variables.
+
+#### **Ausencia de multicolinealidad**
+
+No debe existir una colinealidad perfecta o casi perfecta entre las variables independientes, ya que esto puede distorsionar los resultados del modelo: 
+- Factor de inflación de la varianza (VIF): Valores superiores a 10 indican multicolinealidad preocupante
+
+```{r}
+library(car)
+vif(model2)
+```
+Dado que ningún valor (1.76, 1.41, 2.12) supera 10, se establece que no hay problemas de multicolinealidad en el modelo.
+
+## **Validación del Modelo**
+
+A pesar de que anteriormente se calculó $R^2$ y $F$ para la regresión lineal y terminaron siendo valores que mostraban que esta si era significativa, estos no sustentan la adecuación de un modelo. Por lo que se realizan las siguientes pruebas para denotar que la regrsión lineal estadística no es un mal modelo para modelar los datos.
+
+#### **Linealidad**
+
+El supuesto de linealidad establece que la relación entre las variables independientes y la variable dependiente debe ser lineal.
+- Gráfico de residuos estandarizados contra valores predichos: Un patrón aleatorio alrededor de la línea cero sugiere linealidad.
+- Prueba de RESET de Ramsey: Evalúa si hay términos omitidos que podrían indicar una relación no lineal.
+
+```{r}
+plot(fitted(model2), resid(model2), main = "Residuos vs Valores Predichos")
+abline(h = 0, col = "red")
+```
+
+```{r}
+# Prueba de RESET de Ramsey
+library(lmtest)
+resettest(model2)
+```
+Con H0: el modelo lineal está bien especificado y H1: falta alguna no linealidad en el modelo, la prueba RESET de Ramsey verifica si la forma funcional del modelo es correcta. Con una significancia de 0.05, p-value (0.1401) supera este valor, por lo que no se rechaza H0. No hay evidencia de que el modelo necesite términos no lineales. 
+
+Adicionalmente, los puntos están dispersos al azar alrededor de 0 sin forma concreta de otra función particular. Eso respalda la linealidad.
+
+#### **Media Cero de Errores**
+
+Esta prueba indica que en promedio, los errores del modelo valen 0. Estamos buscando que el modelo sistemáticamente no prediga de más ni de menos.
+
+```{r}
+e2 = residuals(model2)
+mean(e2)
+# no se conoce la varianza real de los errores
+t.test(e2, mu = 0) # Pocos valores, se usa t-test
+```
+- H0: La media de los errores es igual a 0
+- H1: La media de los errores es distinto a 0
+
+Usando un t-test sobre la media de los residuos, el p-value termina siendo prácticamente 1 (noe xactamente 1). Esto supera a una significancia de 0.05, por lo que no hay suficiente evidencia para sugerir que los residuos no tienen de media 0.
+
+#### **Independencia de Errores**
+
+Los errores deben ser independientes entre sí. La autocorrelación en los errores puede invalidar los resultados del modelo: 
+- H0: : Los errores no están autocorrelacionados 
+- H1: : Los errores están autocorrelacionados
+
+```{r}
+dwtest(model2)
+```
+
+```{r}
+bgtest(model2)
+```
+Para ambas pruebas, p-value e smayor que una significancia de 0.05 (0.1814 y 0.4258, respectivamente). No hay suficinete prueba estadística para señalar que los errores están autocorrelacionados.
+
+
+#### **Homoscedasticidad**
+
+La varianza de los errores debe ser constante. La heterocedasticidad puede distorsionar las inferencias: 
+- H0: La varianza de los errores es constante (homocedasticidad). 
+- H1: La varianza de los errores no es constante (heterocedasticidad)
+
+```{r}
+plot(model2, which = 3)
+```
+
+```{r}
+bptest(model2)
+```
+
+```{r}
+gqtest(model2)
+```
+
+La gráfica de Scale-Location no muestra una línea constante, tiene una curva ligeramente marcada pero no parece tomar forma particular. Hay un ligero alejamiento. Con las pruebas de Breusch-Pagan y Goldfeld-Quandt, sus p-values superan ambos un valor de 0.05 (significancia). Los valores fueron 0.4104 y 0.4588, respectivamente. Esto indica que no hay suficiente prueba estadística para rechazar H0, no se puede concluir que hay presencia de heteroecedasticidad.
+
+#### **Normalidad de los Errores**
+
+Los errores deben seguir una distribución normal para que las inferencias basadas en el modelo sean válidas. Para esto: 
+- Q-Q plot: Si los puntos siguen una línea recta, los errores son normales. 
+- Test de Shapiro-Wilk: Evalúa la normalidad de los residuos. 
+- Test de Kolmogorov-Smirnov: Verificar la normalidad.
+
+```{r}
+qqnorm(resid(model2))
+qqline(resid(model2))
+```
+
+```{r}
+shapiro.test(resid(model2))
+```
+
+```{r}
+ks.test(resid(model2), "pnorm", mean = mean(resid(model2)), sd = sd(resid(model2)))
+```
+
+Del QQ-plot se puede observar como los puntos de los residuos siguen la linea recta teórica. No hay un problema de colas cortas o largas ni asimetría marcada, únicamente un punto está moderadamente separado. Con este gráfico se puede señalar que los residuos están muy pegados al QQ-plot de una normal.
+
+Con las pruebas de Shapiro-Wilk y Kolmogorov-Smirnov, se obtienen p-values de 0.9504 y 0.9982. Usando una significancia de 0.05, ambas pruebas superan este valor por un gran margen. Se concluye que no se rechaza la H0 (los residuos siguen una distribución normal) y no hay evidencia suficiente para ir en contra de la normalidad.
+
+
+## **Conclusiones**
+
+El mejor modelo encontrado para explicar la resistencia al desprendimiento del alambre es
+
+$$\hat{y} = 1.367+2.535x_1+0.0085x_2+2.599x_4$$
+
+El modelo es significativo ($F = 667$, p-value < 2.2e-16) y explica el 98.96% de la variabilidad de la resistencia. La longitud del alambre ($x_1$) es el factor más importante. Le siguen la altura de amarre ($x_4$) y la altura de la matriz ($x_2$), ambas siendo con efecto positivo. La altura del poste ($x_3$) se eliminó porque aunque está correlacionada con la resistencia, su información ya está capturada por $x_1$ y $x_4$. Hay mejor economía del modelo al quitarla sin perder capacidad explicativa.
+
+El modelo cumple todos los supuestos (linealidad, media cero, independencia, homocedasticidad y normalidad de los residuos) y no presenta multicolinealidad. Solo se observaron ligeros alejamientos que no comprometen su validez. En el contexto del problema, se interpreta que en el proceso de manufactura, controlar la longitud del alambre es la forma más efectiva de obtener uniones más resistentes. Como limitaciones, la muestra es pequeña ($n = 25$) y es sugerencia que el modelo solo deba usarse dentro del rango observado, no valores tan alejados a los extremos.
+
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.
