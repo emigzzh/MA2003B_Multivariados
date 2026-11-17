@@ -1,5 +1,5 @@
 ---
-title: "Actividad 1.5La Normal Multivariada"
+title: "Actividad 1.5 La Normal Multivariada"
 author: "Emilio Alejandro González Huerta"
 format:
   pdf:
