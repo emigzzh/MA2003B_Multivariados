@@ -1,0 +1,380 @@
+---
+title: "Actividad 1.7. Componentes principales"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+A partir de los datos sobre indicadores económicos y sociales de 96 países hacer una análisis de Componentes principales con la matriz de varianzas-covarianzas y la matriz de correlaciones. Compara los resultados y argumenta cuál es mejor según los resultados obtenidos.
+
+## **Parte I**
+
+Realiza el análisis de los valores y vectores propios con la matriz de covarianzas y con la de correlación. Analiza la varianza explicada por cada componente en cada caso e interpreta dentro del contexto del problema.
+
+```{r}
+library(readr)
+df = read_csv(here::here('data', 'paises_mundo.csv'),show_col_types = FALSE)
+head(df, 5)
+```
+
+```{r}
+cat('Shape: ', nrow(df),',', ncol(df))
+```
+
+```{r}
+X = data.matrix(df)
+n = nrow(X)
+p = ncol(X)
+
+S = cov(X)
+R = cor(X)
+```
+
+Observando la tabla, vemos que hay un problema de escalas.
+
+```{r}
+summary(X)
+```
+
+El summary reune medidas de posición y centralidad para cada variable de la base de datos. Es sencillo observar como existen variables com PNB95 que están en escalas completamente distintas a diferencia de MortInf, por ejemplo. Las variables con el rango más alto son PNB95 y ProdElec, lo que indica que es probable que la varianza para la reducción de dimensionalidad se vea dominada por estos dos.
+
+### Varianzas de las variables originales
+
+```{r}
+round(diag(S), 2)
+```
+
+PNB95 y ProdElec tienen varianzas del orden de $10^{10}$, mientras que CrecPobl o PropDefor tienen varianzas cercanas a 1. Esto va a dominar el análisis PCA con la matriz $S$.
+
+### Análisis con la matriz de varianzas-covarianzas $S$
+
+```{r}
+eS = eigen(S)
+rownames(eS$vectors) = colnames(X)
+round(eS$values, 2)
+```
+
+Revisando adicionalmente propiedades de la traza con eigenvalores
+
+```{r}
+c(traza_S = sum(diag(S)), suma_lambdas = sum(eS$values))
+```
+
+Proporción de varianza explicada y acumulada
+
+```{r}
+propS = eS$values / sum(diag(S))
+data.frame(Componente = 1:p, Proporcion = round(propS, 5), Acumulada = round(cumsum(propS), 5))
+```
+
+Los vectores propios son
+
+```{r}
+round(eS$vectors, 4)
+```
+
+$\lambda_1$ explica el 90.35 % de la varianza total y $\lambda_2$ el 9.65 %. El acumulado lleva a 99.99 %. Con $S$ bastan dos componentes a primera vista.
+
+Los componentes principales asociados a los dos eigenvalores son los siguientes, por simplificación se omiten los términos cuyos coeficientes son menores a 0.0001:
+
+$$CP_1 = 0.8880\,X_4 + 0.4598\,X_5 + 0.0025\,X_{10} + 0.0004\,X_6 + 0.0003\,X_7$$ $$CP_2 = 0.4598\,X_4 - 0.8880\,X_5 + 0.0007\,X_{10} + 0.0004\,X_6 - 0.0011\,X_7$$
+
+Las variables que más contribuyen son PNB95 ($X_4$) y ProdElec ($X_5$), donde CP1 tiene coeficiente 0.888 en PNB95 y 0.460 en ProdElec, y CP2 tiene 0.460 y $-0.888$. Las otras nueve variables tienen coeficientes prácticamente nulos o poco significativos. Intentando comprender la relación lineal de los componentes, CP1 funciona como una especie de índice del tamaño económico del país (PNB y electricidad suben juntos). CP2 contrasta PNB contra producción eléctrica, donde se separan a los países que producen mucha electricidad en relación con su PNB.
+
+Principalmente sucede esta relación, dado que dichas variables están medidas en unidades enormes comparadas al resto. PNB95 y ProdElec suman el 99.99 % de la traza de $S$, así que los componentes solo reproducen su varianza.
+
+El paso posterior es estandarizar la matriz de datos $X$ a $Z$ y realizar el mismo análisis con $Cov(Z)$. Se conoce que precisamente $Cov(Z)=Cor(X)$, por lo que se trabaja con la matriz de correlaciones $R$ calculada anteriormente.
+
+### Análisis con la matriz de correlaciones $R$
+
+```{r}
+eR = eigen(R)
+rownames(eR$vectors) = colnames(X)
+round(eR$values, 4)
+```
+
+```{r}
+c(traza_R = sum(diag(R)), suma_lambdas = sum(eR$values))
+```
+
+En $R$ la varianza total es $11$, esto tiene sentido porque cada variable estandarizada tiene varianza 1 y son 11 en total.
+
+```{r}
+propR = eR$values / sum(diag(R))
+data.frame(Componente = 1:p, Lambda = round(eR$values, 4),
+           Proporcion = round(propR, 4), Acumulada = round(cumsum(propR), 4))
+```
+
+```{r}
+round(eR$vectors, 4)
+```
+
+A primera vista se observa como la varianza está mucho más repartida. CP1 explica 36.6 %, CP2 17.5 % y CP3 12.5 % (66.6 % acumulado). Para llegar a un 80 % se necesitarían 5 componentes por lo menos (81.7 %). Por fines de simplicidad de análisis e interpretación gráfica, se mantendrá el número de vectores propios a 2 (54.1 %).
+
+Las combinaciones lineales con $Z_i$ las variables estandarizadas son:
+
+$$CP_1 = -0.314Z_1 - 0.392Z_2 + 0.117Z_3 + 0.295Z_4 + 0.259Z_5 + 0.446Z_6 + 0.092Z_7 + 0.006Z_8 - 0.244Z_9 + 0.415Z_{10} + 0.375Z_{11}$$ 
+$$CP_2 = 0.348Z_1 - 0.041Z_2 - 0.583Z_3 - 0.177Z_4 - 0.174Z_5 - 0.027Z_6 + 0.321Z_7 - 0.457Z_8 - 0.154Z_9 + 0.233Z_{10} + 0.292Z_{11}$$
+
+- **CP1**: Los coeficientes más grandes en valor absoluto son LinTelf (0.446), ConsEner (0.415), MortInf ($-0.392$), EmisCO2 (0.375), CrecPobl ($-0.314$) y PNB95 (0.295). Contrasta a los países con mucha infraestructura, consumo energético y emisiones contra los que tienen alta mortalidad infantil, alto crecimiento poblacional y más deforestación. Un valor alto de CP1 indica un país desarrollado e industrializado.
+- **CP2**: En este domina PorcMujeres ($-0.583$), PropBosq ($-0.457$), CrecPobl (0.348), ConsAgua (0.321) y EmisCO2 (0.292). Un valor alto de CP2 señala países con poca participación femenina en la población, poca cobertura forestal, alto crecimiento poblacional y alto consumo de agua (perfil que se podría asociar a países áridos, por ejemplo sean petroleros). Un valor bajo señalaría países con más mujeres en la fuerza laboral y más bosques.
+
+### Comparación
+
+Con $S$ el primer componente parece explicar casi todo, pero solo resume dos variables con escala desproporcional e ignora las otras. Con $R$ todas las variables terminando pesando igual y los componentes tienen una interpretación socioeconómica clara. La matriz de correlaciones es la adecuada para este problema.
+
+## **Parte II**
+
+### Con la matriz de varianzas-covarianzas S
+
+```{r}
+library(stats)
+cpS = princomp(X, cor = FALSE)
+summary(cpS)
+```
+
+```{r}
+round(unclass(cpS$loadings)[, 1:2], 4)
+```
+
+Mismo puntos pero transformados al nuevo sistema de coordenadas dictado por los eigenvectores
+
+```{r}
+cpaS = as.matrix(X) %*% cpS$loadings
+head(round(cpaS[, 1:2], 1))
+```
+
+`cpS$scores` da las mismas puntuaciones pero con los datos centrados. La única diferencia es un desplazamiento constante, así que la forma de la nube no cambiaría
+
+```{r}
+head(round(cpS$scores[, 1:2], 1))
+```
+
+```{r}
+#| fig-height: 4.5
+plot(cpS$scores[, 1:2], type = "p", pch = 19, col = "grey50",
+     main = "Puntuaciones CP1 vs CP2 (matriz S)")
+text(cpS$scores[, 1], cpS$scores[, 2], 1:nrow(X), cex = 0.6, pos = 3)
+```
+
+```{r}
+#| fig-height: 5
+biplot(cpS, cex = 0.6, main = "Biplot (matriz S)")
+```
+
+### Con la matriz de correlaciones
+
+Las puntuaciones se calculan con las variables estandarizadas. `scale()` usa divisor $n-1$ mientras que `princomp()` usa $n$
+
+```{r}
+Z = scale(X)
+cpaR = Z %*% eR$vectors
+head(round(cpaR[, 1:2], 3))
+```
+
+```{r}
+cpR = princomp(X, cor = TRUE)
+summary(cpR)
+```
+```{r}
+round(unclass(cpR$loadings)[, 1:2], 4)
+```
+
+
+```{r}
+#| fig-height: 4.5
+plot(cpR$scores[, 1:2], type = "p", pch = 19, col = "grey50",
+     main = "Puntuaciones CP1 vs CP2 (matriz R)")
+text(cpR$scores[, 1], cpR$scores[, 2], 1:nrow(X), cex = 0.6, pos = 3)
+abline(h = 0, v = 0, lty = 2)
+```
+
+```{r}
+#| fig-height: 5
+biplot(cpR, cex = 0.6, main = "Biplot (matriz R)")
+```
+
+### Interpretación
+
+El signo de un vector propio es arbitrario. Note que `princomp()` devuelve los vectores con signo contrario al de `eigen()` en varias componentes (CP1 de $S$ y CP1 de $R$), así que los gráficos salen volteados pero la interpretación es la misma. La relación entre variables y componentes entre las diferentes matrices de la forma:
+
+- **S**: en el biplot solo se ven dos flechas largas, PNB95 y ProdElec; las otras nueve quedan encimadas en el origen. CP1 es básicamente PNB95 + ProdElec y CP2 el contraste entre ambas.
+- **R**: las flechas de LinTelf, ConsEner, EmisCO2, PNB95 y ProdElec apuntan hacia un lado del eje CP1, y MortInf, CrecPobl y PropDefor hacia el lado opuesto. Las primeras están correlacionadas positivamente entre sí y negativamente con las segundas. PorcMujeres y PropBosq se alinean con CP2 en sentido contrario a CrecPobl y ConsAgua. Las flechas que forman ángulos pequeños indican variables muy correlacionadas (por ejemplo ConsEner y EmisCO2). Las que son casi perpendiculares indican correlación casi nula, sea de ejemplo PropBosq con LinTelf.
+
+Un país que se proyecta en la dirección de una flecha tiene un valor alto en esa variable. Con $R$, los países con CP1 extremo del lado denominado "desarrollado" anteriormente (sentido izquierda para esta ocasión) tienen MortInf bajo, muchas líneas telefónicas y consumo energético alto. Los del extremo opuesto tienen mortalidad infantil y crecimiento poblacional altos.
+
+**Datos atípicos.**
+
+- *Matriz S:* las observaciones 37 y 75 se separan mucho en CP1. La observación 25 destaca en CP2 porque tiene la mayor producción eléctrica con un PNB relativamente menor. También se alejan 16, 13 y 14. Se podrían describir como economías grandes, más que un país raro.
+- *Matriz R:* la observación 31 es la más alejada en CP2. Tiene solo 13 % de mujeres en la población activa, 0 % de bosques, crecimiento poblacional de 5.8 y el mayor consumo energético (10 531) y emisión de CO2 (33.9) de la muestra. Le sigue la 48 (PorcMujeres = 18, ConsAgua = 4575, MortInf = 108). En CP1, la 16, la 37 y la 75 son las más extremas.
+
+```{r}
+(round(X[31,], 3))
+```
+```{r}
+(round(X[48,], 3))
+```
+
+
+### `princomp()`
+
+`help(princomp)` muestra los argumentos principales, los cuales son `cor` (usar $R$ en lugar de $S$), `scores` (calcular o no las puntuaciones), `covmat` (pasar directamente una matriz de covarianzas), `subset`, `na.action` y `fix_sign` (fija el signo para que el primer elemento de cada vector sea no negativo). Los objetos que regresa son:
+
+- `summary(cpS)`: desviación estándar de cada componente ($\sqrt{\lambda_i}$), proporción de varianza y proporción acumulada. Es lo mismo que se calculó a mano en la Parte I. `summary(cpS, loadings = TRUE)` también muestra las cargas.
+- `cpS$loadings`: la matriz de vectores propios (cargas). Al imprimirla oculta los valores pequeños (\< 0.1) para facilitar la lectura.
+- `cpS$scores`: las puntuaciones de cada observación en cada componente, con los datos centrados (y escalados si `cor = TRUE`). Es la transformación de $X$
+- Se tiene además `cpS$sdev`, `cpS$center`, `cpS$scale`, y las funciones `screeplot(cpS)`, `biplot(cpS)` y `predict(cpS, nuevos_datos)` para proyectar observaciones nuevas.
+
+```{r}
+#| fig-width: 10
+#| fig-height: 4
+par(mfrow = c(1, 2))
+screeplot(cpS, type = "lines", main = "Screeplot S")
+screeplot(cpR, type = "lines", main = "Screeplot R")
+```
+
+## **Parte III**
+
+```{r}
+library(FactoMineR)
+library(ggplot2)
+library(factoextra)
+```
+
+### Con la matriz de varianzas-covarianzas 
+
+```{r}
+cpS2 = PCA(X, scale.unit = FALSE, graph = FALSE)
+round(cpS2$eig[1:4, ], 3)
+```
+
+```{r}
+#| fig-height: 4.5
+fviz_pca_ind(cpS2, col.ind = "blue", addEllipses = TRUE, repel = FALSE)
+```
+
+```{r}
+#| fig-height: 4.5
+fviz_pca_var(cpS2, col.var = "red", addEllipses = TRUE, repel = TRUE)
+```
+
+```{r}
+fviz_screeplot(cpS2)
+```
+
+```{r}
+#| fig-width: 8
+#| fig-height: 4
+fviz_contrib(cpS2, choice = "var", axes = 1)
+fviz_contrib(cpS2, choice = "var", axes = 2)
+```
+
+### Con la matriz de correlaciones
+
+```{r}
+cpR2 = PCA(X, scale.unit = TRUE, graph = FALSE)
+round(cpR2$eig[1:5, ], 3)
+```
+
+```{r}
+#| fig-height: 4.5
+fviz_pca_ind(cpR2, col.ind = "blue", addEllipses = TRUE, repel = FALSE)
+```
+
+```{r}
+#| fig-height: 4.5
+fviz_pca_var(cpR2, col.var = "red", addEllipses = TRUE, repel = TRUE)
+```
+
+```{r}
+fviz_screeplot(cpR2, addlabels = TRUE)
+```
+
+```{r}
+#| fig-width: 8
+#| fig-height: 4
+fviz_contrib(cpR2, choice = "var", axes = 1)
+fviz_contrib(cpR2, choice = "var", axes = 2)
+```
+
+### Interpretación
+
+- **`fviz_pca_ind`:** puntuaciones de cada país en Dim1 y Dim2. Con $S$ casi todos quedan en el origen y solo se alejan las economías grandes (37, 75, 25, 16). Con $R$ los desarrollados (16, 37, 75) quedan a la derecha de Dim1, y la 31, 48 y 3 se separan en Dim2 (posibles atípicos).
+- **`fviz_pca_var`:** cada flecha es la correlación de una variable con Dim1 y Dim2. Con $S$ solo se ven PNB95 y ProdElec. Con $R$, LinTelf, ConsEner, EmisCO2 y MortInf (en sentido opuesto) se alinean con Dim1, y PorcMujeres y PropBosq con Dim2.
+- **`fviz_screeplot`:** % de varianza por dimensión. Con $S$ el codo está en la dimensión 2, mientras que con $R$ la caída es gradual y el codo aparece hacia la tercera.
+- **`fviz_contrib`:** % de contribución de cada variable a una dimensión, donde la línea roja (9.1 %) es la contribución uniforme. Con $S$ solo contribuyen PNB95 y ProdElec. Con $R$, Dim1: LinTelf, ConsEner, MortInf y EmisCO2; Dim2: PorcMujeres, PropBosq, CrecPobl y ConsAgua.
+
+### El comando `PCA()`
+
+`help(PCA)` muestra las opciones:
+
+- `scale.unit`: TRUE estandariza (equivale a usar $R$) y FALSE usa $S$.
+- `ncp`: número de dimensiones que se guardan en los resultados (por defecto 5).
+- `ind.sup` / `quanti.sup` / `quali.sup`: individuos o variables suplementarias. No participan en el cálculo de los ejes pero se proyectan sobre ellos, útil para interpretar (por ejemplo, una variable de región como `quali.sup` para colorear o hacer elipses por grupo con `habillage`).
+- `row.w`, `col.w`: pesos para individuos y variables.
+- `graph`: dibujar o no los gráficos automáticamente.
+
+El objeto resultante contiene `$eig` (valores propios y % de varianza), `$var$coord`, `$var$cor`, `$var$cos2` y `$var$contrib` (coordenadas, correlaciones, calidad de representación y contribución de las variables), y lo mismo en `$ind` para los individuos. Con `dimdesc(cpR2)` se obtiene una descripción automática de cada dimensión con las variables significativamente correlacionadas. H0 es que no hay correlación.
+
+```{r}
+dimdesc(cpR2, axes = 1:2)
+```
+
+## **Parte IV**
+
+### Comparación entre $S$ y $R$
+
+Con $S$, CP1 y CP2 explican el 99.99 % de la varianza, pero solo porque PNB95 y ProdElec tienen varianzas del orden de $10^{10}$. Las otras nueve variables tienen coeficientes prácticamente nulos, así que los componentes reflejan las unidades de medida y no realmente la relación entre los indicadores. Con $R$ cada variable aporta varianza 1 en la matriz, la varianza se reparte y todas las variables tienen mayor impacto en los componentes con una interpretación socioeconómica clara.
+
+### Método seleccionado
+
+Para los indicadores de los 96 países se denota que es mejor el análisis con la matriz de correlaciones, ya que las variables están en escalas muy distintas (porcentajes, tasas, millones de kW/h, unidades monetarias), y solo al estandarizarlas se puede comparar su peso.
+
+### Variables que más contribuyen
+
+- **CP1:** LinTelf (0.446), ConsEner (0.415), MortInf ($-0.392$), EmisCO2 (0.375), CrecPobl ($-0.314$) y PNB95 (0.295). En `fviz_contrib` son las que superan la línea del 9.1 % (LinTelf 19.9 %, ConsEner 17.2 %, MortInf 15.4 %, EmisCO2 14.0 %, CrecPobl 9.9 %).
+- **CP2:** PorcMujeres ($-0.583$), PropBosq ($-0.457$), CrecPobl (0.348) y ConsAgua (0.321), con contribuciones de 34.0 %, 20.9 %, 12.1 % y 10.3 %.
+
+### Combinaciones finales
+
+Si se decide cortar en dos componentes principales por cuestiones gráficas, con $Z_i$ las variables estandarizadas:
+
+$$CP_1 = -0.314Z_1 - 0.392Z_2 + 0.117Z_3 + 0.295Z_4 + 0.259Z_5 + 0.446Z_6 + 0.092Z_7 + 0.006Z_8 - 0.244Z_9 + 0.415Z_{10} + 0.375Z_{11}$$
+$$CP_2 = 0.348Z_1 - 0.041Z_2 - 0.583Z_3 - 0.177Z_4 - 0.174Z_5 - 0.027Z_6 + 0.321Z_7 - 0.457Z_8 - 0.154Z_9 + 0.233Z_{10} + 0.292Z_{11}$$
+
+```{r}
+round(eR$vectors[, 1:2], 3)
+```
+
+### Interpretación por agrupación de variables
+
+- **CP1**: funciona como un índice de desarrollo (36.6 %). Agrupa del lado positivo LinTelf, ConsEner, EmisCO2, PNB95 y ProdElec (infraestructura, industrialización y consumo), y del lado negativo MortInf, CrecPobl y PropDefor (pobreza y presión demográfica). Un país con CP1 alto se puede entender como rico e industrializado (como las observaciones 16, 37 y 75), mientras que uno con CP1 bajo tiene alta mortalidad infantil y crecimiento poblacional.
+- **CP2**: se ve como índice de ruralidad o estructura social y ambiental (17.5 %). Contrasta PorcMujeres y PropBosq (más participación femenina en la población activa y más bosques) contra CrecPobl, ConsAgua y EmisCO2. Separa a los países áridos con poca participación femenina y alto consumo de recursos de los países con más cobertura forestal.
+
+En resumidas cuentas, los 11 indicadores se pueden resumir en los dos índices: riqueza/desarrollo y ruralidad/estructura social, que conservan un poco más de la mitad de la información original.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+Se utilizó IA
+
+- Herramienta: Claude
+- Uso realizado: Creación de ciertos bloques de código, específicamente para tablas con el fin de hacer mejores presentaciones de información.
+- Secciones donde se utilizó: Tablitas de % de información por eigenvalor y acumulado, 
+- Validación realizada por los estudiantes: Revisando posteriormente en documentación de R y respuestas en StackOverflow de como usar ciertas herramientas y comandos.
+
+Confirmo de que revisé, verifiqué y que asumo la responsabilidad del contenido final entregado.
+
