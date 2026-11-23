@@ -1,0 +1,309 @@
+---
+title: "Actividad 2.4. Selección de variables, datos atípicos e influyentes"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema**
+
+Se retoma la base de la actividad anterior, en donde se describen los datos recolectados en un experimento para estudiar la relación de la resistencia al desprendimiento de un alambre aunado con algunas variables de un proceso de manufactura.
+
+Se entiende que la resistencia es la variable dependiente.
+
+```{r}
+library(readr)
+library(car)
+library(lmtest)
+library(ggplot2)
+df = read_csv(here::here('data', 'act_2.4.csv'), show_col_types = FALSE)
+head(df, 5)
+```
+
+```{r}
+y = df$Resistencia
+x1 = df$Longitud
+x2 = df$`Altura matriz`
+x3 = df$`Altura poste`
+x4 = df$`Altura amarre`
+M = data.frame(y, x1, x2, x3, x4)
+n = nrow(M)
+```
+
+El análisis exploratorio ya se había realizado en la actividad 2.3. $x_1$ (longitud) tiene una correlación de 0.982 con la resistencia y es el predictor más fuerte. En esta actividad se repite la selección de variables pero por pasos, se buscan datos atípicos e influyentes y se comparan las diferencias del modelo.
+
+## **Selección de variables por pasos**
+
+Se parte del modelo completo con los cuatro predictores y se deja que `step()` agregue o quite variables en ambas direcciones.
+
+```{r}
+modelo = lm(y ~ x1 + x2 + x3 + x4, data = M)
+```
+
+#### **Criterio AIC**
+
+El criterio AIC es una medida que se usa para comparar modelos estadísticos y elegir el que logra el mejor equilibrio entre ajuste y complejidad. Se define como $$AIC=2k−2\ln(L)$$ donde $k$ es el número de parámetros estimados y $L$ es el valor máximo de la verosimilitud del modelo.
+
+```{r}
+modelo_aic = step(modelo, direction = "both", trace = 1)
+```
+
+#### **Criterio BIC**
+
+El BIC es otro método de selección de modelos con una penalización más fuerte por el número de parámetros. Está dado por: $$\mbox{BIC}=k\ln(n)−2\ln(L)$$ donde $k$ es el número de parámetros estimados, $L$ es el valor máximo de la verosimilitud del modelo y $n$ es el número de observaciones.
+
+```{r}
+modelo_bic = step(modelo, direction = "both", trace = 1, k = log(n))
+```
+
+Ambos criterios llegan al mismo modelo. En el primer paso, quitar $x_3$ es la única opción que baja el criterio (AIC de 32.54 a 31.27, BIC de 38.64 a 36.14). Ya en el segundo paso, ni quitar otra variable ni volver a meter $x_3$ mejora, así que el algoritmo se detiene. Quitar $x_1$ dispara el AIC hasta 122, lo que sugiere que la longitud es la variable más importante.
+
+Asimismo, BIC llega a lo mismo, porque penaliza más fuerte cada parámetro. Esto coincide con lo que se encontró en la 2.3 anterior con el p-value de $x_3$ y la prueba ANOVA.
+
+```{r}
+reg = modelo_aic
+summary(reg)
+```
+
+$$\hat y = 1.367+2.535x_1+0.0085x_2+2.599x_4$$
+
+## **Datos atípicos**
+
+#### **Criterio de desviación estándar**
+
+Se usan los residuos estandarizados, donde se divide cada residuo entre su desviación estándar estimada. Como criterio, valores con $|r| > 2$ se consideran posibles atípicos y con $|r| > 3$ atípicos fuertes.
+
+```{r}
+residuals = residuals(reg)
+rstandard = rstandard(reg)
+which(abs(rstandard) > 2)
+which(abs(rstandard) > 3)
+
+rstandard[abs(rstandard) > 2]
+```
+
+Las observaciones 9 y 15 superan 2 en valor absoluto (-2.03 y 2.07). Ninguna llega a 3, por lo que son atípicos moderados. Con 25 datos, que pocos datos pasen de 2 es aproximadamente lo que se esperaría como comportamiento habitual por cuestiones del tamaño de la muestra (n=25).
+
+#### **Criterio de estandarización extrema (studentizados)**
+
+Los residuos rstudent calculan la desviación estándar sin la observación $i$, así que un punto atípico no esconde su propio residuo, ya que si el punto i es atípico, su residuo enorme también infla la estimación de $\sigma$. Se usa el corte de 3.
+
+```{r}
+rstudent = rstudent(reg)
+which(abs(rstudent) > 3)
+outlierTest(reg)
+```
+
+Ningún residuo studentizado supera 3. El más grande es el de la observación 15 (2.26) y con la corrección de Bonferroni su p-value es 0.874. Bajo este criterio, no hay datos atípicos en el modelo.
+
+## **Datos influyentes**
+
+#### **Por grado de leverage, Palanca de Hat**
+
+El leverage ($h_{ii}$) mide qué tan alejada está una observación en el espacio de los predictores. El corte usual es $2p/n$, donde $p$ es el número de parámetros.
+
+```{r}
+p = length(coef(reg))
+hat = hatvalues(reg)
+c(corte_2p_n = 2*p/n)
+which(hat > 2*p/n)
+hat[hat > 2*p/n]
+```
+
+```{r}
+M[17, ]
+```
+
+Solo la observación 17 supera el corte de 0.32 con un leverage de 0.42. Revisando los datos, es la de longitud 20, altura de matriz 600 y altura de amarre 4, siendo el valor máximo de casi todos los predictores. Es la misma observación con resistencia de 69 que se veía atípica.
+
+#### **Por distancia de Cook**
+
+La distancia de Cook combina el residuo y el leverage para medir cuánto cambian los coeficientes si se quita esa observación. Se usan dos cortes, $4/n$ como señal de alerta y 1 como influencia fuerte.
+
+```{r}
+cooks = cooks.distance(reg)
+which(cooks > 4/n)
+cooks[cooks > 4/n]
+which(cooks > 1)
+```
+
+Las observaciones 9, 11, 15 y 17 superan $4/n = 0.16$, pero ninguna se acerca a 1. La de mayor distancia es la 15 (0.28) seguida de la 17 (0.21). Las 9 y 11 apenas pasan el corte (0.160 y 0.179).
+
+## **Resumen de Resultados**
+
+```{r}
+tabla = data.frame(residuals, rstandard, rstudent, hat, cooks)
+round(tabla, 4)
+```
+
+Ningún punto es atípico bajo el criterio studentizado ni tiene Cook > 1, por lo que no hay puntos que dominen el modelo. No obstante, 15 y 17 son las que más sobresalen en los dos criterios de datos influyentes.
+
+## **Gráficos complementarios**
+
+#### **Variable dependiente contra las variables predictoras**
+
+```{r}
+#| fig-height: 3
+#| fig-width: 9
+avPlots(reg, layout = c(1, 3))
+```
+
+Los gráficos de variable agregada muestran la relación de $y$ con cada predictor después de quitar el efecto de los demás. Para $x_1$ la relación es muy clara, donde los puntos están pegados a la recta. Para $x_2$ y $x_4$ la pendiente también es positiva pero con mucha más dispersión. En el de $x_4$ se nota que la observación 15 y 17 está muy a la derecha y termina jalando la pendiente, y en el de $x_2$ las observaciones 15 y 9 son las más alejadas verticalmente de la recta.
+
+#### **Residuos studentizados absolutos**
+
+```{r}
+ggplot(data = M, aes(x = predict(reg), y = abs(rstudent))) +
+  geom_hline(yintercept = 3, color = "grey", linetype = "dashed") +
+  geom_point(aes(color = ifelse(abs(rstudent) > 3, 'red', 'black'))) +
+  scale_color_identity() +
+  labs(title = "Distribución de los residuos studentized",
+       x = "predicción modelo") +
+  theme_bw() + theme(plot.title = element_text(hjust = 0.5))
+```
+
+Todos los puntos quedan por debajo de la línea de 3. Los más altos llegan a 2.2 (observaciones 9, 11 y 15). Tampoco se ve que los residuos crezcan conforme crece la predicción o sigan un patrón no aleatorio, lo cual sugiere ausencia de heterocedasticidad.
+
+#### **Gráfico de influencia**
+
+```{r}
+influencePlot(reg, id = TRUE)
+```
+
+Nota para entender: El gráfico de influencia pone el leverage en el eje x, los residuos studentizados en el eje y, y el tamaño del círculo es proporcional a la distancia de Cook. 
+
+Las observaciones marcadas terminan siendo 9, 15, 17 y 18. La 17 está sola a la derecha con alto leverage y residuo chico, la 15 y la 9 están arriba y abajo con residuo grande y leverage moderado, y la 18 sale por su leverage de 0.31, pero sin un residuo ni Cook raros. 15 tiene el Cook más alto.
+
+## **Ajustes al modelo**
+
+A pesar de que ningún dato tiene distancia de Cook mayor a 1, se considerará que las observaciones 15 y 17 son influyentes por las razones mencionadas anteriormente. Se ajusta el modelo sin estas dos y se compara.
+
+```{r}
+M2 = M[-c(15, 17), ]
+reg2 = lm(y ~ x1 + x2 + x4, data = M2)
+summary(reg2)
+```
+
+Usando un selector de variables para ser robustos
+
+```{r}
+model_noatipicos = step(lm(y ~ x1 + x2 + x3 + x4, data = M2), direction = "both", trace = 0)
+formula(model_noatipicos)
+```
+
+Sigue quedando el mismo modelo, así que la decisión de elminar $x_3$ no dependía de estos puntos.
+
+```{r}
+coef(model_noatipicos)
+```
+
+#### **Variabilidad explicada y significancia**
+
+```{r}
+s1 = summary(reg)
+s2 = summary(reg2)
+
+data.frame(
+  modelo = c("Original", "Sin 15 y 17"),
+  n = c(25, 23),
+  R2 = c(s1$r.squared, s2$r.squared),
+  R2_aj = c(s1$adj.r.squared, s2$adj.r.squared),
+  sigma = c(s1$sigma, s2$sigma),
+  F = c(s1$fstatistic[1], s2$fstatistic[1]),
+  AIC = c(AIC(reg), AIC(reg2)),
+  BIC = c(BIC(reg), BIC(reg2))
+)
+```
+
+```{r}
+cbind(original = coef(reg), sin_15_17 = coef(reg2))
+```
+
+La variabilidad explicada casi no cambia, $R^2$ pasa de 0.9896 a 0.9899 y $R^2$ ajustada de 0.9881 a 0.9883. El error estándar residual sí baja de 1.738 a 1.529. Ambos modelos son significativos con p-value < 2.2e-16 ($F$ de 667 y 621.8, el segundo es un poco menor porque tiene dos observaciones menos).
+
+Revisando los coeficientes, $x_1$ y $x_2$ casi no se mueven, pero el de $x_4$ baja de 2.599 a 1.527 y su p-value sube de 0.0005 a 0.038. Esto tiene sentido porque la observación 17 es la que tiene altura de amarre de 4, y buena parte del efecto de $x_4$ se apoyaba en ese punto.
+
+```{r}
+M[17, ]
+```
+
+AIC baja de 104.2 a 90.4 y BIC de 110.3 a 96.1. Estas dependen de la verosimilitud y al tener menos datos siempre tienden a bajar, por lo que no son estrictamente comparables entre modelos ajustados con distintas observaciones.
+
+#### **Cumplimiento de supuestos**
+
+Se repiten las mismas pruebas de la actividad 2.3 para ambos modelos.
+
+```{r}
+supuestos = function(m) {
+  e = resid(m)
+  c(RESET = resettest(m)$p.value,
+    t_media = t.test(e, mu = 0)$p.value,
+    DW = dwtest(m)$p.value,
+    BG = bgtest(m)$p.value,
+    BP = unname(bptest(m)$p.value),
+    GQ = gqtest(m)$p.value,
+    Shapiro = shapiro.test(e)$p.value,
+    KS = ks.test(e, "pnorm", mean = mean(e), sd = sd(e))$p.value)
+}
+
+round(cbind(original = supuestos(reg), sin_15_17 = supuestos(reg2)), 4)
+```
+
+```{r}
+vif(reg)
+vif(reg2)
+```
+
+```{r}
+#| fig-height: 3
+#| fig-width: 9
+par(mfrow = c(1, 3))
+plot(fitted(reg2), resid(reg2), main = "Residuos vs Predichos")
+abline(h = 0, col = "red")
+plot(reg2, which = 3)
+qqnorm(resid(reg2))
+qqline(resid(reg2))
+par(mfrow = c(1, 1))
+```
+
+Usando una significancia de 0.05, se obtienen las siguientes conclusiones
+
+- Media cero, independencia (Durbin-Watson y Breusch-Godfrey), homocedasticidad (Breusch-Pagan y Goldfeld-Quandt) y normalidad (Shapiro-Wilk y Kolmogorov-Smirnov) se cumplen en ambos modelos. Sin los datos influyentes, los p-values de homocedasticidad suben bastante (BP de 0.41 a 0.82). El p-value de Durbin-Watson baja a 0.087, entonces sigue sin rechazarse pero queda cerca del límite.
+- Con todos los datos, la prueba RESET da p-value de 0.140 y no se rechaza H0. Sin las observaciones 15 y 17 da 0.047, por lo que estrictamente se rechazaría H0 y habría evidencia de que falta algún término no lineal, aunque esto es una suposición débil. Probablemente al quitar el punto extremo, esto provoca que la curvatura se nota más. En la gráfica de residuos vs predichos no se ve un patrón muy claro, así que no se denota como un problema grave, pero no es un punto a favor.
+- Los VIF siguen por debajo de 2, por lo que no hay problema de multicolinealidad.
+
+## **Conclusiones**
+
+La selección por pasos, tanto con AIC como con BIC, llegó al mismo modelo quitando la altura del poste ($x_3$). Esto da confianza en el modelo, porque tres métodos distintos (p-values con ANOVA [de la actividad 2.3], AIC y BIC) coinciden en que $x_3$ no aporta información que no esté ya en $x_1$ y $x_4$.
+
+En cuanto a los datos atípicos, ninguna observación supera el corte de 3 en residuos studentized, solo la 9 y la 15 superan 2 en residuos estandarizados. Para los influyentes, la observación 17 tiene un leverage alto, y la 15 tiene la mayor distancia de Cook, pero ninguna llega a 1.
+
+Al quitar 15 y 17 el modelo prácticamente explica lo mismo (R ajustada de 0.9881 a 0.9883) y baja el error residual, pero a su vez el coeficiente de la altura de amarre baja casi a la mitad (2.60 a 1.53) y se sugiere una señal débil de no linealidad. Considerando que estos puntos probablemente no son errores de medición sino combinaciones válidas del proceso de manufactura y que ninguno tiene Cook > 1, se prefiere conservar el modelo con todos los datos, pero se tiene nota de que $x_4$ puede llegar a depender bastante de pocos valores altos.
+
+En el contexto del problema, la longitud del alambre sigue siendo el factor que más controla la resistencia al desprendimiento y su efecto es estable con o sin los datos influyentes. La altura de la matriz tiene un efecto chico pero consistente. El efecto de la altura de amarre es positivo, pero su magnitud es menos confiable por los problemas encontrados anteriormente. Por esto, sería recomendable tener más observaciones con valores altos de $x_4$ antes de usarlo para tomar decisiones en el proceso, o en su defecto tener más mediciones en general,a la muestra es pequeña.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+Se utilizó IA
+
+- Herramienta: Claude
+- Uso realizado: Apoyo para resumir líneas de código de pruebas extensas en tablas condensadas con información puntual
+- Secciones donde se utilizó: Sección de ajustes al modelo
+- Validación realizada por los estudiantes: Las pruebas ya se conocen y se han utilizado antes en otras entregas, el uso fue redacción de mejor código o mejor presentación.
+
+Confirmo de que revisé, verifiqué y que asumo la responsabilidad del contenido final entregado.
+

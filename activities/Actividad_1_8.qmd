@@ -1,0 +1,216 @@
+---
+title: "Actividad 1.8 Análisis Factorial I"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+El problema del Lago se trata de varias variables limnológicas de varios lagos Neotropicales. Se hace un estudio para saber el grado de productividad potencial del lago (concentración de nutrientes y carbono orgánico disuelto) y la adecuación del hábitat en lo que se refiere a sus condiciones para la vida (profundidad, pH, conductividad, oxígeno disuelto y temperatura). Estos dos factores, productividad y hábitat, podrían explicar razonablemente la correlación observada entre las distintas variables. Se trata de hacer un análisis factorial en este contexto para comprobar si este modelo responde razonablemente a la realidad y es, por lo tanto, adecuado para explicar los siguientes datos
+
+```{r}
+library(readr)
+df = read_csv(here::here('data', 'datoslago.csv'),show_col_types = FALSE)
+head(df, 5)
+```
+
+Nota: observe que hay 4 variables, las cuales posiblemente presentarán correlación inflada dado que son transformaciones de otras: (Proteina contra ln(Proteina), y Tamano contra ln(Tamano)). Esto será un problema para el modelo AF, pero como el tamaño de variables total es muy reducido, se tomará la decisión de no eliminarlas por mientras y observar sus efectos.
+
+## **P.I**
+
+```{r}
+#install.packages("psych")
+
+library(psych)   
+M = as.matrix(df)
+Corr = corr.test(M,adjust="none")  
+corr.p(Corr$r, n = Corr$n, adjust="none")
+```
+
+Casi todas las correlaciones son significativos, donde los p-values son menores que 0.05. La única excepcion es Temperatura vs Ln(Proteina) con 0.46. Asimismo, las correlaciones más fuertes son las de las variables que son transformaciones entre sí:
+- Proteina contra ln(Proteina): 0.78
+- Tamaño contra ln(Tamaño): 0.97
+
+Esos valores entre transformaciones son esperables dada su naturaleza, y además otros altos son Tamano con ln(Proteina): 0.84, ln(Proteina) contra ln(Tamaño): 0.86. Además vea que Oxígeno se correlaciona negativamente contra Tamaño y Proteínas (-0.34, -0.37) y positivamente con Temperatura (0.34).
+
+Temperatura adicionalmente tiene correlaciones débiles y además existe el problema visto en la matriz de p-values, donde la relación entre Temperatura contra ln(Proteinas) tiene un valor de 0.46, indicando que no es significativo.
+
+Se distinguen los bloques de Tamaño/Proteínas, fuertemente correlacionados entre sí, y Oxígeno/Temperatura, con relaciones más débiles.
+
+## **P.II**
+
+```{r}
+#install.packages("ggcorrplot")
+library(ggcorrplot)
+ggcorrplot(Corr$r,type="lower", lab = TRUE, title = "Correlación simple")
+```
+
+Se observa el mismo análisis anterior. Se observa un bloque de correlaciones positivas fuertes entre Tamaño, Proteínas y sus logaritmos. Oxígeno aparece en tonos morados con todas las variables de ese bloque, lo que indica una relación inversa moderada. Temperatura muestra colores cercanos al blancos negativos con la mayoría de las variables salvo una relación positiva con Oxígeno.
+
+```{r}
+pr = partial.r(M)
+round(pr, 2)
+ggcorrplot(pr, type = "lower", lab = TRUE, title = "Correlación parcial")
+```
+
+El AF supone que las variables se correlacionan porque comparten factores comunes, no porque estén conectadas directamente entre sí. Al comparar las correlaciones simples con las parciales, la mayoría de estas bajan, donde se vea el caso más pronunciado entre Tamaño contra ln(Proteinas) y ln(Tamaño) contra ln(Proteinas), lo que indica que esas relaciones se explican por las demás variables. Las correlaciones parciales entre cada variable y su logaritmo siguen siendo altas (0.90 y 0.63), y Proteínas contra LnTamaño cambia de signo (0.57 a −0.55). Oxígeno contra Temperatura aumenta de 0.34 a 0.42, lo que sugiere una relación directa entre ellas.
+
+## **P.III**
+
+El AF busca factores comunes que expliquen por qué las variables se mueven juntas. Si nos imaginamos los datos como una nube de puntos, variables no correlacionadas crean una esfera en p dimensiones. Entonces con las pruebas, H0: R=I (variables no correlacionadas) y H1: R!=I (hay correlación conjunta), se corre la prueba de esfericidad de barlett.
+
+```{r}
+#install.packages("performance")
+library(performance)
+b = check_sphericity_bartlett(M)
+b$chisq
+b$p
+b$dof
+```
+
+Dado que el p-value (3.13e-109) es menor que una significancia de 0.05, se rechaza la H0, y se sugiere que hay correlación conjunta significativa y segpun Barlett, el AF es aplicable.
+
+## **P.IV**
+
+El KMO mide qué tanto de la correlación entre las variables es de grupo (explicable por factores comunes) y qué tanto es de parejas (relaciones directas entre dos variables).
+
+```{r}
+library(psych)
+K = KMO(Corr$r)
+cat("El KMO es: ", K$MSA, "\n")
+K
+```
+
+El coeficiente global llega a 0.63, lo que según la escala de Kaiser indica el criterio de mediocre o simplificado: inadecuado. Si vemos los resultados individuales, Temperatura es la variable problemática (KMO = 0.41), lo cual concuerda con lo visto en P.I, ya que es la de correlaciones más débiles con el resto.
+
+Esto indica la decisión de eliminarla, pero la hipótesis del problema incluye la temperatura como parte del "hábitat", y además se tendría que trabajar con AF de 2 factores con 5 variables. Para esto caso, se justifica dejarla para siguiente análisis.
+
+El KMO como tal no contradice a Barlett, pero pone en duda la correlación como "apenas suficiente". Hay correlación, pero parte de ella está en relaciones directas entre parejas (posiblemente los logs) y no en factores comunes.
+
+```{r} 
+# KMO sin Temperatura
+M_sinTemp = M[, colnames(M) != "Temperatura"]
+K_sinTemp = KMO(cor(M_sinTemp))
+K_sinTemp
+
+# KMO sin los logaritmos
+M_sinLog = M[, !colnames(M) %in% c("LnTamano", "LnProteinas")]
+K_sinLog = KMO(cor(M_sinLog))
+K_sinLog
+```
+
+Sin Temperatura, KMO muy apenas cambia. Sin las variables logaritmo, el coeficiente KMO Global cae hasta 0.41, clasificándose como inaceptable según Kaiser. Además, en el segundo caso el MSA para cada variable también cae considerablemente en la misma escala.
+
+Se toma la decisión de quedarse con todas las variables originales.
+
+## **P.V**
+
+```{r}
+set.seed(123)
+library(psych)
+scree(M) # se grafican los valores propios de R, y del análisis Factorial
+fa.parallel(M, fm = "ml", fa = "fa") #max likelihood
+fa.parallel(M, fm = "minres", fa = "fa") #minimo residuo
+```
+
+En el análisis en paralelo, se retienen los factores o componentes cuyos valores propios reales sean mayores que los valores propios promedio (o percentil 95) de las matrices aleatorias.
+
+En el gráfico de eigenvalores de correlación, se observa una caída pronunciada entre el primer y el segundo, y otra menor entre el segundo y el tercero. A partir del tercero la curva se aplana, por lo que el codo se ubica en el tercer valor propio y se retienen 2 factores. El criterio de Kaiser (valores propios mayores a 1) da el mismo resultado.
+
+La línea FA corresponde a los valores propios de la matriz de correlaciones reducida con las comunalidades en la diagonal. Sus valores son menores e incluso negativos a partir del cuarto. También muestra que después del segundo factor, la varianza común restante es prácticamente nula.
+
+Para el análisis parelelo, solo los dos primeros valores propios reales superan a los obtenidos con datos aleatorio tanto para ML como MINRES (observable en las gráficas). El tercer factor ya queda por debajo del nivel esperado por azar, es decir: "Parallel analysis suggests that the number of factors = 2".
+
+Los tres criterios (codo, Kaiser y análisis paralelo) coinciden en 2 factores con ambos métodos de extracción, pero note como el primer factor domino por su eigenvalor tan elevado comparado al segundo.
+
+## **P.VI**
+
+```{r}
+library(psych)
+modelo1 = fa(M, nfactors =2, rotate = "none", fm = "mle")   # de máxima verosimilitud
+modelo2 = fa(M, nfactors = 2, rotate = "none", fm = "minres") # Modelo de mínimo residuo
+print(modelo1, cut = 0.3) 
+print(modelo2, cut = 0.3) #Muestra solo las cargas mayores a 0.3 (las más importantes)
+```
+
+```{r}
+T = data.frame(
+  h2_ML = modelo1$communality,  u2_ML = modelo1$uniquenesses,
+  h2_MR = modelo2$communality,  u2_MR = modelo2$uniquenesses
+)
+round(T, 3)
+```
+
+Ambos modelos extraen un primer factor muy similar, asociado a Tamaño y Proteínas (cargas mayores a 0.87 en Tamaño, ln(Tamaño) y ln(Proteínas)), con carga negativa de Oxígeno. Este factor explica 53% (ML) y 56% (minres) de la varianza. El segundo factor difiere entre métodos, donde en ML se incluye Temperatura (−0.60) con Proteínas (0.64), mientras que en mínimo residuo corresponde casi exclusivamente a Temperatura (0.92) con aporte de Oxígeno (0.35). La varianza total explicada es de 71% y 76% respectivamente.
+
+En el modelo con ML, ln(tamaño) tiene comunalidad de casi 1 (con unicidad 0.005), consecuencia de su correlación muy alta con Tamaño. Esto distorsiona la solución. En la comparación de comunalidades, la mayor diferencia es Temperatura (0.40 en ML contra 0.85 en minres), y Oxígeno queda mal explicado en ambos (0.21 y 0.28). En cuanto al ajuste, ambos modelos reproducen bien las correlaciones (RMSR de 0.06 y 0.03). Sin embargo, la prueba chi cuadrada rechazan que dos factores sean suficientes y los índices TLI y RMSEA son deficientes. Con todo esto, el modelo de mínimo residuo resulta más estable e interpretable.
+
+La tabla de comunalidades y unicidades muestra que Tamaño, ln(Tamaño) y ln(Proteínas) quedan bien explicadas en ambos modelos. Minres reparte mejor la varianza explicada y no presenta comunalidades en el límite extremo, no como ML con ln(Tamaño).
+
+## **P.VII**
+
+```{r}
+library(GPArotation)
+modelo1V = fa(M, nfactors = 2, rotate = "varimax",   fm = "mle")
+modelo1Q = fa(M, nfactors = 2, rotate = "quartimax", fm = "mle")
+modelo2V = fa(M, nfactors = 2, rotate = "varimax",   fm = "minres")
+modelo2Q = fa(M, nfactors = 2, rotate = "quartimax", fm = "minres")
+```
+
+```{r}
+biplot.psych(modelo1V, main = "Varimax - ML", col = c("gray", "red"))
+fa.diagram(modelo1V, main = "Varimax - ML")
+print(modelo1V$loadings, cut = 0.3)
+```
+
+```{r}
+biplot.psych(modelo1Q, main = "Quartimax - ML", col = c("gray", "red"))
+fa.diagram(modelo1Q, main = "Quartimax - ML")
+print(modelo1Q$loadings, cut = 0.3)
+```
+
+En ML, Varimax y Quartimax dan casi las mismas cargas. El factor 1 agrupa Tamaño, Proteínas y sus logaritmos, con Oxígeno en sentido contrario. El factor 2 queda definido por Temperatura (0.63) y Proteínas negativa (−0.49), más claro que sin rotar. La varianza total sigue siendo 71%.
+
+```{r}
+biplot.psych(modelo2V, main = "Varimax - MINRES", col = c("gray", "red"))
+fa.diagram(modelo2V, main = "Varimax - MINRES")
+print(modelo2V$loadings, cut = 0.3)
+```
+
+```{r}
+biplot.psych(modelo2Q, main = "Quartimax - MINRES", col = c("gray", "red"))
+fa.diagram(modelo2Q, main = "Quartimax - MINRES")
+print(modelo2Q$loadings, cut = 0.3)
+```
+
+En minres también coinciden las dos rotaciones (solo cambia el orden de los nombres MR1 y MR2). El factor 1 es el mismo que en ML, pero el factor 2 es más claro, donde Temperatura carga 0.91 y Oxígeno se suma con 0.40. Proteínas y Oxígeno cargan en ambos factores. La varianza total es 76%. En general, el tipo de rotación casi no cambia nada, sino se debe asociar más a si se usó ML o MINRES.
+
+## **Conclusiones**
+
+Si se pudo encontrar dos factores, uno siendo de tamaño y proteínas (con Oxígeno en sentido contrario) y otro de hábitat, dado sobre todo por Temperatura y algo de Oxígeno. Esto coincide en parte con la hipótesis del problema, y los tres criterios para elegir el número de factores dieron 2. A pesar de que el modelo es razonable, presenta algunas complicaciones. El KMO es mediocre (0.63) y baja a 0.41 sin los logaritmos, así que parte de la correlación viene de variables repetidas. Además, el ajuste (sección P.VI) es malo y Oxígeno queda mal explicado.
+
+El modelo más convincente es el de mínimo residuo, donde no hay una comunalidad de casi 1, explica más varianza (76% contra 71%) y su segundo factor se entiende mejor. Entre Varimax y Quartimax no hay tanta diferencia real.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+Se utilizó IA
+
+- Herramienta: Claude
+- Uso realizado: Creación de ciertos bloques de código, específicamente para tablas con el fin de hacer mejores presentaciones de información.
+- Secciones donde se utilizó: Parte del KMO para cuando se eliminan variables de como hacer código simple y la tabla T de comunidalidades y unicidades entre dos modelos 
+- Validación realizada por los estudiantes: Como tal se verifica con las sugerencias de código en el espacio de asignación y que impriman los mismos resultados. El uso de IA fue más por presentación que solución.
+
+Confirmo de que revisé, verifiqué y que asumo la responsabilidad del contenido final entregado.
