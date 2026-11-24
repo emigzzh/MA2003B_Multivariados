@@ -1,0 +1,338 @@
+---
+title: "Actividad 2.6 Análisis discriminante"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema**
+
+La base contiene las observaciones correspondientes a los precios de viviendas en base a diversas características.
+
+```{r}
+library(readr)
+df = read_csv(here::here('data', 'kc_house_data-1.csv'), show_col_types = FALSE)
+as.data.frame(head(df, 5))
+```
+
+```{r}
+nrow(df) # 21613 filas
+
+sapply(df, function(x) length(unique(x)))
+```
+
+De entrada vemos que id, date, yr_renovated y zipcode no nos son realmente útiles para este análisis discrimanotorio. Esto se debe principalmente a su naturaleza categórica. Tampoco son buenas variables para ser consideradas como las dependientes.
+
+id es un identificador y date es la fecha de venta, por lo que no describen la vivienda. zipcode es un código postal (categórica nominal) y yr_renovated toma el valor 0 en una buena parte de los casos. waterfront, view, condition y grade son variables categóricas u ordinales, por lo que no cumplen el supuesto de normalidad del análisis discriminante. Asimismo, sqft_basement es exactamente sqft_living − sqft_above, lo que generaría colinealidad.
+
+Por "variable categórica dependiente", se considera que se refiere posiblemente al precio discretizado. Suena lógico plantearse, en el sentido de un modelo de regresión lineal, el estudiar si las demás variables son buenos predictores para entender el precio. Dicho esto, que tan buenas son las demás variables para discriminar casas de precio "bajo", "medio" y "alto". 
+
+La variable dependiente será una discretización de precio en terciles. Estos cortes dan clases balanceadas sin importar la forma de la distribución y sus cortes se interpretan fácil.
+
+```{r}
+df$precio_cat = cut(df$price,
+                     breaks = quantile(df$price, c(0, 1/3, 2/3, 1)),
+                     labels = c("1", "2", "3"),
+                     include.lowest = TRUE)
+```
+
+Sean las clases discretizadas: 1 (Precio bajo), 2(Precio medio) y 3 (Precio alto).
+
+```{r}
+set.seed(123)
+idx = sample(nrow(df), 400)
+M      = df[idx[1:300], ]
+M_test = df[idx[301:400], ]
+```
+
+## **Segmentación original de los datos**
+
+Se consideran como predictoras las variables numéricas resultantes de la base.
+
+```{r}
+#| fig-height: 7
+
+vars = c("bedrooms", "bathrooms", "sqft_living", "sqft_lot", "floors", "sqft_above",
+         "yr_built", "sqft_living15", "sqft_lot15", "lat", "long")
+
+clases = levels(M$precio_cat)
+cols   = adjustcolor(c("red", "yellow", "green"), alpha.f = 0.45)  
+medias = c("red3", "gold3", "green4")
+
+par(mfrow = c(3, 4), mar = c(2, 2, 2, 1))
+for (v in vars) {
+  x  = M[[v]]
+  br = pretty(range(x), 15)
+  ymax = max(sapply(clases, function(k) max(hist(x[M$precio_cat == k], br, plot = FALSE)$counts)))
+
+  for (i in 1:3)
+    hist(x[M$precio_cat == clases[i]], breaks = br, col = cols[i], border = NA,
+         add = i > 1, ylim = c(0, ymax), main = v, xlab = "", ylab = "")
+
+  abline(v = tapply(x, M$precio_cat, mean), col = medias, lwd = 2, lty = 2)
+}
+plot.new()
+legend("center", c("1 Bajo", "2 Medio", "3 Alto"), fill = cols, border = NA, bty = "n", cex = 1.3)
+par(mfrow = c(1, 1))
+```
+
+Por facilidad de interpretación, se realizó un gráfico de histplot en vez de dispersión para encontrar la separación entre medias por variable. De entrada se observa como muchas variables tienen problemas para distinguir las 3 clases considerando sus medias, siendo long, sqft_lot15, sqft_lot, ligeramente yr_built, entre otras. Las que mejor separan las clases son bathrooms, sqft_living15, sqft_above, moderadamente bedrooms, y lat, floors separan únicamente bien la clase 1.
+
+## **Análisis discriminante**
+
+```{r}
+library(tidyverse)
+library(tidymodels)
+library(discrim)
+library(patchwork)
+```
+
+### Partición de los datos
+
+El modelo se ajusta con las 300 observaciones de la muestra aleatoria (train) y se evalúa con otras 100 observaciones aleatorias distintas (test).
+
+```{r}
+lda_train = M |> dplyr::select(all_of(vars), precio_cat)
+lda_test  = M_test |> dplyr::select(all_of(vars), precio_cat)
+
+table(lda_train$precio_cat)
+table(lda_test$precio_cat)
+```
+
+### a) Media de cada variable predictora por grupo
+
+```{r}
+medias = sapply(vars, function(v) tapply(lda_train[[v]], lda_train$precio_cat, mean))
+round(t(medias), 2)
+```
+
+Las variables de tamaño (sqft_living, sqft_above, sqft_living15), bathrooms y bedrooms aumentan de forma consistente del grupo 1 al 3, por lo que se espera que sean las que más contribuyan a separar los grupos. lat aumenta del grupo 1 al 2 pero es prácticamente igual entre el 2 y el 3. sqft_lot, sqft_lot15, yr_built y long no muestran un patrón que ordene entre grupos.
+
+### b) Probabilidades a priori
+
+```{r}
+prop.table(table(lda_train$precio_cat))
+```
+
+Las proporciones observadas en la muestra de entrenamiento son cercanas a 1/3 para cada clase. Además, como se construyeron con los terciles del precio de la base completa, las probabilidades a priori poblacionales se conocen exactamente
+
+$$\pi_1 = \pi_2 = \pi_3 = \frac{1}{3}$$
+
+por lo que se especifican explícitamente.
+
+```{r}
+priors = c("1" = 1/3, "2" = 1/3, "3" = 1/3)
+
+lda_spec = discrim_linear() |>
+  set_engine("MASS", prior = unname(priors))
+
+lda_fit = lda_spec |>
+  fit(precio_cat ~ ., data = lda_train)
+
+lda_fit
+```
+
+### c) Funciones lineales discriminantes
+
+Con $K = 3$ grupos y $p = 11$ variables explicativas, el ADL construye como máximo
+
+$$\min(p, K-1) = \min(11, 2) = 2$$
+
+funciones discriminantes lineales.
+
+```{r}
+lda_engine = extract_fit_engine(lda_fit)
+lda_engine$scaling
+
+# Proporción de la separación entre grupos explicada por cada función
+lda_engine$svd^2 / sum(lda_engine$svd^2)
+```
+
+LD1 concentra el 88.2 % de la separación entre grupos y LD2 solo el 11.8 %. Para clasificar, se usan las funciones discriminantes lineales de cada grupo
+
+$$\delta_i(x) = \mu_i^{T}\Sigma^{-1}x - \frac{1}{2}\mu_i^{T}\Sigma^{-1}\mu_i + \log(\pi_i), \qquad i = 1, 2, 3,$$
+
+donde $\mu_i$ es el vector de medias del grupo $i$, $\Sigma$ la matriz de covarianzas combinada y $\pi_i = 1/3$.
+
+```{r}
+X  = as.matrix(lda_train[, vars])
+mu = lda_engine$means                                   
+Sigma = cov(X - mu[as.character(lda_train$precio_cat), ]) *
+  (nrow(X) - 1) / (nrow(X) - 3)                       
+Sigma_inv = solve(Sigma)
+
+coef_delta  = Sigma_inv %*% t(mu)                                  
+const_delta = -0.5 * diag(mu %*% Sigma_inv %*% t(mu)) + log(priors) 
+
+signif(rbind(constante = const_delta, coef_delta), 9)
+```
+
+Para evitarnos la talacha de escribir esa función kilométrica, interpretela como que cada columna corresponde a una función discriminante lineal asociada a cada clasa $i$, mientras que las filas son todas las variables predictoras. Entonces la función $\delta_i(x)$ se construye como la combinación lineal entre los coeficientes de su columna con sus respectivas variables a la izquierda.
+
+### d) Histogramas de los valores discriminantes por grupo
+
+```{r}
+lda_scores = predict(lda_engine, newdata = lda_train)$x |>
+  as_tibble() |>
+  mutate(precio_cat = lda_train$precio_cat, .before = 1)
+```
+
+```{r}
+#| fig-height: 3.5
+# Media de cada grupo en LD1 y LD2
+medias_LD = lda_scores |>
+  group_by(precio_cat) |>
+  summarise(LD1 = mean(LD1), LD2 = mean(LD2))
+medias_LD
+
+p_hist_LD1 = ggplot(lda_scores, aes(x = LD1, fill = precio_cat)) +
+  geom_histogram(position = "identity", color = "black", alpha = 0.45, bins = 25) +
+  geom_vline(data = medias_LD, aes(xintercept = LD1, color = precio_cat),
+             linetype = "dashed", linewidth = 1, show.legend = FALSE) +
+  scale_fill_manual(values = c("red", "yellow", "green")) +
+  scale_color_manual(values = c("red3", "gold3", "green4")) +
+  labs(title = "Histograma en LD1", x = "LD1", y = "Frecuencia", fill = "Grupo") +
+  theme_minimal()
+
+p_hist_LD2 = ggplot(lda_scores, aes(x = LD2, fill = precio_cat)) +
+  geom_histogram(position = "identity", color = "black", alpha = 0.45, bins = 25) +
+  geom_vline(data = medias_LD, aes(xintercept = LD2, color = precio_cat),
+             linetype = "dashed", linewidth = 1, show.legend = FALSE) +
+  scale_fill_manual(values = c("red", "yellow", "green")) +
+  scale_color_manual(values = c("red3", "gold3", "green4")) +
+  labs(title = "Histograma en LD2", x = "LD2", y = "Frecuencia", fill = "Grupo") +
+  theme_minimal()
+
+p_hist_LD1 + p_hist_LD2 + plot_layout(guides = "collect")
+```
+
+En LD1 los grupos aparecen ordenados de izquierda a derecha, donde las viviendas de precio bajo se concentran en valores negativos, las de precio alto en valores positivos y las de precio medio alrededor de 0. En LD2 los grupos 1 y 3 se ubican casi encima del otro alrededor de 0, mientras que el grupo 2 se desplaza hacia valores negativos. La primera tiene menos traslape que la segunda.
+
+### e) Segmentación de los datos según las predicciones del modelo
+
+```{r}
+#| fig-height: 4.5
+# Funciones discriminantes en el espacio (LD1, LD2)
+mu_LD = as.matrix(medias_LD[, c("LD1", "LD2")])
+delta_LD = function(Z, mu, pi) as.vector(Z %*% mu) - 0.5 * sum(mu^2) + log(pi)
+
+# Malla para las regiones de clasificación
+decision_grid = expand_grid(
+  LD1 = seq(min(lda_scores$LD1) - 0.5, max(lda_scores$LD1) + 0.5, length.out = 500),
+  LD2 = seq(min(lda_scores$LD2) - 0.5, max(lda_scores$LD2) + 0.5, length.out = 500)
+)
+Z = as.matrix(decision_grid)
+decision_grid$Clase = max.col(sapply(1:3, function(g) delta_LD(Z, mu_LD[g, ], priors[g])))
+
+ggplot() +
+  geom_raster(data = decision_grid, aes(x = LD1, y = LD2, fill = factor(Clase)),
+              alpha = 0.12) +
+  geom_contour(data = decision_grid, aes(x = LD1, y = LD2, z = Clase),
+               breaks = c(1.5, 2.5), color = "black", linewidth = 1) +
+  geom_point(data = lda_scores, aes(x = LD1, y = LD2, color = precio_cat),
+             size = 2, alpha = 0.8) +
+  geom_point(data = medias_LD, aes(x = LD1, y = LD2, fill = precio_cat),
+             shape = 21, size = 5, color = "black", stroke = 1.2) +
+  scale_fill_manual(values = c("red", "yellow", "green"), guide = "none") +
+  scale_color_manual(values = c("red3", "gold3", "green4")) +
+  coord_cartesian(expand = FALSE) +
+  labs(title = "Regiones de clasificación del modelo",
+       x = "Primer discriminante lineal", y = "Segundo discriminante lineal",
+       color = "Clase real") +
+  theme_minimal()
+```
+
+Las regiones sombreadas corresponden a la clase que predice el modelo, las líneas negras son las fronteras de decisión y los círculos grandes son los centroides. Cada punto está coloreado según su clase real, por lo que los puntos que caen en una región de otro color son errores de clasificación. La clase 1 ocupa la región izquierda (valores bajos de LD1), la clase 3 la región derecha y superior, y la clase 2 la zona central con valores bajos de LD2. Comparado con la segmentación original, el modelo produce regiones limpias, mientras que en los datos reales hay observaciones de distintas clases mezcladas, sobre todo entre los grupos 2 y 3.
+
+### f) Precisión del modelo
+
+El modelo ajustado con las 300 observaciones de entrenamiento se evalúa sobre las 100 observaciones de prueba
+
+```{r}
+lda_test_predictions = predict(lda_fit, new_data = lda_test, type = "class") |>
+  bind_cols(lda_test |> dplyr::select(precio_cat))
+
+lda_metricas = metric_set(accuracy, kap)(lda_test_predictions,
+                                          truth = precio_cat, estimate = .pred_class)
+lda_metricas
+
+error = 1 - lda_metricas$.estimate[lda_metricas$.metric == "accuracy"]
+error
+```
+
+```{r}
+lda_confusion = lda_test_predictions |>
+  conf_mat(truth = precio_cat, estimate = .pred_class)
+lda_confusion
+```
+
+Además de la exactitud global, se calcula la precisión de cada clase, donde esta se entiende como de las viviendas que el modelo asignó a la clase $k$, qué proporción pertenece realmente a esa clase.
+
+```{r}
+tabla = table(Predicho = lda_test_predictions$.pred_class, Real = lda_test_predictions$precio_cat)
+round(diag(tabla) / rowSums(tabla), 3)
+```
+
+En el conjunto de prueba el modelo clasifica correctamente el 67 % de las viviendas (exactitud), cometiendo 33 % de predicciones erróneas. Este resultado supera ampliamente el 33 % de aciertos que se obtendría clasificando al azar.
+
+La precisión por clase muestra un comportamiento desigual, dado que cuando el modelo predice precio bajo acierta el 78.8 % de las veces y cuando predice precio alto el 82.1 %, pero cuando predice precio medio solo acierta el 46.2 %. La clase 2 funciona como una clase intermedia a la que el modelo envía muchas viviendas que en realidad son de precio alto o bajo.
+
+La matriz de confusión muestra que la mayoría de los errores ocurre entre clases vecinas, especialmente entre los grupos 2 y 3 (por ejemplo, 15 viviendas de precio alto se clasificaron como precio medio). Esto puede concluir que, el modelo es aceptable para pronosticar el rango de precio de una vivienda, puesto que distingue bien las viviendas baratas, pero tiene dificultad para separar las de precio medio y alto, lo cual es visible con que LD2 aporte poca separación y con el traslape observado en los histogramas.
+
+
+## **Validación de supuestos**
+
+### Normalidad multivariada
+
+Se aplica la prueba de Henze–Zirkler por separado a cada grupo
+- $H_0$: el vector de variables explicativas sigue una distribución normal multivariada.
+
+```{r}
+normality_results = lda_train |>
+  group_split(precio_cat) |>
+  map_dfr(\(data_group) {
+    MVN::mvn(data = data_group |> dplyr::select(-precio_cat),
+             mvn_test = "hz", tidy = TRUE)$multivariate_normality |>
+      mutate(precio_cat = first(data_group$precio_cat), .before = 1)
+  })
+
+normality_results
+```
+
+### Homocedasticidad
+
+Se aplica la prueba M de Box
+- $H_0: \Sigma_1 = \Sigma_2 = \Sigma_3$ contra la alternativa de que al menos una matriz de covarianzas es diferente.
+
+```{r}
+biotools::boxM(lda_train |> dplyr::select(-precio_cat), lda_train$precio_cat)
+```
+
+Ambos supuestos se rechazan usando una significancia de 0.05. Esto sugiere que los datos no siguen una distribución normal multivariada dentro de los grupos, posiblemenete por el fuerte sesgo de las variables sqft_lot, sqft_lot15 y la naturaleza discreto de bedrooms, bathrooms y floors, y las matrices de covarianzas difieren entre grupos. Aun así, el LDA es relativamente robusto cuando los grupos son de tamaño similar.
+
+Su desempeño en el conjunto de prueba (67 % de exactitud) muestra que sigue siendo decentemente útil para clasificar. Como alternativas podrían considerarse transformar las variables, por ejemplo con logaritmos, por los valores extremos en ciertas variables.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+Se utilizó IA
+
+- Herramienta: Claude
+- Uso realizado: Comprender la redacción del fitter de LDA usado en los notebooks de notas de estudio del profesor
+- Secciones donde se utilizó: En general desde el comienzo del análisis discriminante y graficación de la segmentación original de los datos. La interpretación es de autoría propia.
+- Validación realizada por los estudiantes: Se comprobó que los outputs y el código empatara con el presentado en las notas de estudio.
+
+Confirmo de que revisé, verifiqué y que asumo la responsabilidad del contenido final entregado.
