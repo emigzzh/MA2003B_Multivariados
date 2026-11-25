@@ -167,7 +167,7 @@ Generaremos ahora una muestra con 100 elementos del primer grupo y 200 elemento 
 
 # Load packages
 library(tidyverse)
-library(krulRutils)
+#library(krulRutils)
 library(patchwork)
 
 # Parameters

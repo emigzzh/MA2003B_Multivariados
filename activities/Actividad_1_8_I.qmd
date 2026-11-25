@@ -214,3 +214,4 @@ Se utilizó IA
 - Validación realizada por los estudiantes: Como tal se verifica con las sugerencias de código en el espacio de asignación y que impriman los mismos resultados. El uso de IA fue más por presentación que solución.
 
 Confirmo de que revisé, verifiqué y que asumo la responsabilidad del contenido final entregado.
+

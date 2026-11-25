@@ -1,0 +1,85 @@
+---
+title: "Actividad 1.9 Conglomerados Jerárgicos"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema 1**
+
+A partir de la siguiente tabla de distancias, hallar el dendrograma aplicando dos métodos jerárquicos con el método del promedio. 
+
+```{r}
+Mpre = matrix(c(0, 1, 5, 8.5, 7.2, 
+                0, 0, 4.5, 7.8, 6.7, 
+                0, 0, 0, 3.6, 2.2,
+                0, 0, 0, 0, 2,
+                0, 0, 0, 0, 0), ncol = 5)
+
+M = Mpre + t(Mpre)
+```
+
+```{r}
+library(ggplot2)
+library(factoextra)
+```
+
+```{r}
+d = as.dist(M)
+J = hclust(d, method = "average")   
+names(J)
+# con names(J) puede conocer las variables con información del análisis clúster. Con help("hclust") puede ver las opciones de method. 
+plot(J, hang = -1, lwd = 2, col = "blue", main = "Dendrograma de conglomerados", sub = "objetos", xlab = "n", ylab = c("distancia"))
+```
+
+```{r}
+fviz_nbclust(M, FUNcluster = kmeans, method = "wss", k.max = 4)   #explore en ayuda sus diversas opciones.
+```
+
+Dado como se construyó el dendrograma de conglomerados usando el método de average, es fácil determinar por el codo que el número de clusters sugerible es $k=2$. Este tipo de conglomeraciones son susceptibles al método de aglomeración y como se evalúa el número óptimo de clusters. Para ser robustos, se presentan a continuación 3 conglomeraciones con diferentes configuraciones, así como diferentes formas de explorar el número de clústeres.
+
+```{r}
+#| fig-height: 4
+#| fig-width: 12
+
+library(cluster)
+linkage = c('single', 'complete', 'ward.D2')
+
+par(mfrow = c(1, 3))
+for (l in linkage) {
+    J = hclust(d, method = l)   
+    plot(J, hang = -1, lwd = 2, col = "blue", main = "Dendrograma de conglomerados", sub = "objetos", xlab = "n", ylab = c("distancia"))
+}
+
+par(mfrow = c(1, 1))
+```
+
+```{r}
+#| fig-height: 4
+#| fig-width: 5
+
+fviz_nbclust(M, FUNcluster = pam, method = "wss", k.max = 4)
+fviz_nbclust(M, FUNcluster = clara, method = "wss", k.max = 4)
+
+par(mfrow = c(1, 1))
+```
+
+Los tres métodos de enlace (single, complete y Ward) forman los mismos grupos y solo cambian las alturas de fusión, donde primero se unen $\{1,2\}$ y $\{4,5\}$, luego el objeto 3 se une a $\{4,5\}$, y al final se juntan los dos grupos. En todos los casos el salto más grande ocurre en la última fusión, así que cortar el dendrograma da $k=2$ con los grupos $\{1,2\}$ y $\{3,4,5\}$. Las gráficas WSS de PAM y CLARA son idénticas y presentan el codo en $k=2$. Todos los métodos coinciden, por lo que la solución de dos clústeres es robusta.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.

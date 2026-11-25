@@ -1,0 +1,158 @@
+---
+title: "Actividad 1.8 Análisis Factorial II"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Limpieza**
+
+Los datos se refieren al consumo de combustible del ciclo urbano en millas por galón (mpg) y 8 atributos(variables) de los automóviles. 
+
+1. mpg:           millas por galón
+2. cilindros:     número de cilindros
+3. mileage:      número de millas recorridas
+4. horsepower:    caballos de fuerza
+5. weight:        peso en libras
+6. acceleration:  aceleración
+7. model_year   
+8. origin:        nacional, extrajero, desconocido
+9. car name:      marca, tipo
+
+```{r}
+library(readr)
+df = read_csv(here::here('data', 'cars93.csv'),show_col_types = FALSE)
+as.data.frame(head(df, 5))
+
+nrow(df) # 406 filas
+anyNA(df)
+sum(is.na(df))
+df = na.omit(df)
+sum(is.na(df))
+nrow(df) # Disminuye 14 filas
+```
+
+Las columnas V7, V8 y V9 observe que no son variables realmente numéricas. El año del modelo constituye más una etiqueta, el origen es una variable ordinal, y car name es directamente categórica.
+
+```{r}
+M1 = df[ , c(-7, -8, -9)]
+as.data.frame(head(M1, 5))
+``` 
+
+## **Pruebas de Normalidad**
+
+```{r}
+library(MVN)
+resultado = mvn(M1, mvn_test = "mardia")
+resultado$multivariate_normality
+resultado$univariate_normality
+```
+
+```{r}
+#| fig-width: 9
+#| fig-height: 6
+
+par(mfrow = c(2, 3)) 
+for (v in names(M1)) {
+  hist(M1[[v]], main = v, xlab = v, col = "lightblue")
+}
+par(mfrow = c(1, 1))
+```
+
+Viendo los resultados de las pruebas de normalidad, por Anderson-Darling se encuentra que en todas se rechaza la H0 y se sugiere que ninguna variable sigue la distribución normal. Para todas las variables p < 0.001, salvo aceleración con p = 0.031 que solo se rechaza a significancia de 0.05. En conjunto, primero de todo se necesita que todas las variables sigan una normal para que la multivariada siga la normal. Dado que esta premisa ni siquiera se cumple, es de esperarse la prueba también arroje un resultado que rechaza la normal. Adicionalmente, la prueba de Mardia también rechaza la normalidad multivariada, tanto por sesgo (p < 0.001) como por curtosis (p < 0.001).
+
+## **Correlaciones**
+
+```{r}
+library(psych)   
+Corr = corr.test(M1,adjust="none") 
+corr.p(Corr$r, n = Corr$n, adjust = "none")
+```
+
+La prueba de hipótesis es:
+- H0: La correlación poblacional es 0
+- H1: La correlación poblacional es distinto de 0
+
+De entrada en la matriz de correlaciones se observa que casi todas las variables mantienen  correlaciones por pares muy altas entre sí, indistinto del signo de estas. Las correlaciones más bajas con entre V2-V6 (-0.50) y V5-V6 (-0.42). Las demás generalmente se encuentras alrededor o arriba de 0.8 en valor absoluto.
+
+Viendo ahora la matriz corr.p, el resultado del comando muestra para todas las correlaciones un p-value tan pequeño que se imprime como 0. Esto indica que se rechaza H0 y se sugiere que la correlación es significativa.
+
+## **Prueba KMO**
+
+```{r}
+library(psych)
+K = KMO(Corr$r)
+cat("El KMO es: ", K$MSA, "\n")
+K
+```
+
+El KMO global es equivalente a 0.85, entrando en la banda de meritorio o adecuado. Individualmente, casi todas las variables entran en la misma categoría, a excpeción de V1 que es mmmaravillosa (o adecuado) con un coeficiente de 0.96 y V6 que entra en la de mediocre (o inadecuado) pero por banda superior con un coeficiente de 0.69.
+
+Se concluye que la matriz de datos contiene variables con patrones de correlación que son lo suficientemente compactos como para que tenga sentido buscar factores latentes (adecuación de muestral para aplicar un análisis factorial).
+
+## **ACP**
+
+Antes primordial, realizar un ACP para contrastar posteriormente con AF. Recordando que $Cov(Z)=R$, se le entrega al comando de R la matriz de correlaciones para evitar problemas de datos a diferentes escalas.
+
+```{r}
+ACP = prcomp(M1, scale = TRUE)
+summary(ACP)
+ACP$rotation
+```
+
+Viendo la varianza explicada por eigenvector o PC, vemos que con solo 2 se puede obtener un explicabilidad del 91.95%. Dicho esto, la mejor marginal en este punto es de apenas el 5% para el tercer componente.
+
+```{r}
+library(psych)
+scree(Corr$r, pc=TRUE, main="Scree plot")
+```
+
+Por el criterio de Kaiser y el codo del scree plot se retendría un solo componente. Sin embargo, se decide conservar dos para alcanzar el 91.95% de varianza explicada, ya que PC2 aporta un 12% adicional aproximadamente.
+
+## **FA**
+
+```{r}
+FA_ml1 = fa(Corr$r, nfactors =2, n.obs = nrow(df), rotate = "quartimax", fm ="ml")
+FA_ml1
+```
+
+```{r}
+FA_ml2 = fa(Corr$r, nfactors =2, n.obs = nrow(df), rotate = "varimax", fm ="ml")
+FA_ml2
+```
+
+Ambas rotaciones explican el mismo 90% de la varianza y tienen las mismas comunalidades. Ninguna de estas se encuentra debajo de 0.5, en realidad casi todas están alrededor del 0.9 en la mayoría de las variables para ambos casos. También se identifican los mismos factores: el primero formula lo que es el tamaño y potencia del auto (cilindros, desplazamiento, caballos de fuerza y peso cargan positivo, mientras que el millaje carga negativo) y el segundo corresponde a la aceleración casi solamente.
+
+```{r}
+FA_ml2$loadings
+```
+
+Quartimax genera un factor general (76% + 14%) en el que todas las variables cargan fuerte e incluso la aceleración (con coeficiente de −0.50), la cual termina con una complejidad de 1.6. Varimax reparte la varianza de forma más equilibrada (65% + 24%) y separa la aceleración en el segundo factor (−0.96), a cambio de que los caballos de fuerza queden más compartidos. Se prefiere en este caso varimax porque cada factor tiene una interpretación más clara.
+
+Respecto al ajuste, la prueba chi cuadrada rechaza que 2 factores sean suficientes (con un valor de 101.3, p < 0.001). Estas medidas suponen normalidad multivariada, la cual fue rechazada por Mardia desde el comienzo y son sensibles al tamaño de muestra por los grados de libertad. Cabe señalar que la aceleración presenta una unicidad de 0.005, lo cual indica que la solución tiene problemas de casos extremos de ser admisible.
+
+## **Conclusiones y Diferencias**
+
+El ACP busca reducir dimensiones construyendo componentes como combinaciones lineales de las variables y analiza la varianza total, mientras que el AF busca explicar las correlaciones mediante factores latentes modelando cada variable como combinación de factores más un error, por lo que solo analiza la varianza común. Además, el ACP no tiene supuestos distribucionales y su solución es única, mientras que el AF requiere elegir método de extracción y rotación, y en el caso de ML supone normalidad multivariada además de dar pruebas de ajuste.
+
+El resultado para este problema entre ACP y AF es muy parecido, puesto que ambos explican casi la misma varianza del 90%. Además, la estructura de PC1 y PC2 son sumamente parecidas a las de ML1 y ML2 (note como el vector que explica menos varianza concentra casi toda la aceleracion). El AF tiene más sentido con cosas que no se pueden medir directamente que se infieren del significado de las variables. En este caso tamaño y potencia de un auto se siente más como un resumen de las variables que una causa oculta de ellas. Adicionalmente, los supuestos del AF no se cumplen.
+
+Dicho esto, se concluye que el AF sería la mejor opción solo si el objetivo fuera probar una hipótesis sobre factores latentes. En otro caso, ACP da la misma información con un método más simple y sin supuestos.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.

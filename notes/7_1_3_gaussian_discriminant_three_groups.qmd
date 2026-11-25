@@ -291,7 +291,7 @@ Generaremos ahora una muestra con 100 observaciones del primer grupo, 200 del se
 #| message: false
 
 library(tidyverse)
-library(krulRutils)
+#library(krulRutils)
 library(patchwork)
 
 # Parameters
