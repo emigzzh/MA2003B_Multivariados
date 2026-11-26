@@ -80,6 +80,148 @@ par(mfrow = c(1, 1))
 
 Los tres métodos de enlace (single, complete y Ward) forman los mismos grupos y solo cambian las alturas de fusión, donde primero se unen $\{1,2\}$ y $\{4,5\}$, luego el objeto 3 se une a $\{4,5\}$, y al final se juntan los dos grupos. En todos los casos el salto más grande ocurre en la última fusión, así que cortar el dendrograma da $k=2$ con los grupos $\{1,2\}$ y $\{3,4,5\}$. Las gráficas WSS de PAM y CLARA son idénticas y presentan el codo en $k=2$. Todos los métodos coinciden, por lo que la solución de dos clústeres es robusta.
 
+## **Problema 2**
+
+La base de datos iris en R almacena datos de las características de 3 especies de Lilis: Setosa, Versicolor y Virginica. Realiza un análisis clúster para determinar qué tan bien están clasificadas las flores en su especie.
+
+```{r}
+X = iris
+nrow(X)
+head(iris)
+```
+
+### Análisis descriptivo
+
+```{r}
+aggregate(. ~ Species, data = iris, FUN = mean)
+aggregate(. ~ Species, data = iris, FUN = sd)
+```
+
+```{r}
+#| fig-height: 6
+#| fig-width: 8
+
+par(mfrow = c(2, 2))
+for (v in setdiff(names(X), "Species")) {
+    boxplot(iris[[v]] ~ iris$Species, col = c("lightblue", "lightgreen", "pink"), main = v, xlab = "Especie", ylab = "cm")
+}
+par(mfrow = c(1, 1))
+```
+
+Revisando el análisis descriptivo para cada variable por especie, se observa que tanto la longitud de pétalo como la anchura de esta y la longitud de sépalo tienen de forma visual buena separación de medias. Usnado de ejemplo a Petal length o width, si solo se usara esta característica para segmentar las especies, no hay traslape entre setosa con las demás.
+
+Sepal width no es tan discriminante y se observa de la forma que las medias por especie no están tan espaciadas como las otras variables. Asimismo, de forma general la desviación estandar es generalmente mayor en las variables de sépalo comparado a pétalo por especie.
+
+Generalmente se puede sugerir que mientras más largas sean las partes de la planta, más tenderá a ser una de la especie virginica. Del lado contrario, si todo es más pequeño, posiblemente se trate de una setosa. Versicolor es un punto medio.
+
+### Método 1: distancia euclidiana y enlace de Ward
+
+Para ambos métodos, se escoge una $k=3$. Esta decisión se debe principalmente a que los datos contienen 3 grupos o especies, e idealmente estas variables deberían ser lo suficientemente discriminantes para agruparse de la misma forma que la variable Species.
+
+```{r}
+d1 = dist(X, method = "euclidean")
+J1 = hclust(d1, method = "ward.D2")
+
+plot(J1, hang = -1, labels = FALSE, lwd = 1, col = "blue", main = "Dendrograma: euclidiana + Ward", sub = "objetos", xlab = "n", ylab = "distancia")
+rect.hclust(J1, k = 3, border = "red")
+```
+
+```{r}
+tail(J1$height, 5)   # distancias de las últimas fusiones
+plot(rev(J1$height)[1:10], type = "b", pch = 19, main = "Alturas de fusión (método 1)", xlab = "número de grupos", ylab = "distancia")
+```
+
+```{r}
+grupo1 = cutree(J1, k = 3)
+Resultado1 = cbind(iris, grupo = grupo1)
+head(Resultado1)
+```
+
+```{r}
+T1 = table(Resultado1$Species, Resultado1$grupo)
+T1
+sum(T1) - sum(diag(T1))   # mal clasificadas
+```
+
+```{r}
+medias_especie = aggregate(. ~ Species, data = iris, FUN = mean)
+medias_grupo1 = aggregate(iris[, 1:4], by = list(grupo = grupo1), FUN = mean)
+
+medias_especie
+medias_grupo1
+medias_grupo1[, 2:5] - medias_especie[, 2:5]   # diferencia grupo - especie
+```
+
+El grupo 1 reproduce prácticamente las medias de setosa (con diferencia 0 en las cuatro variables), ya que contiene a las 50 setosas y a ninguna otra flor. El grupo 2 queda muy cerca de versicolor en sépalo (diferencias de $-0.02$), pero su pétalo es más largo y ancho ($+0.16$ y $+0.11$), porque entraron 15 virginicas al grupo, lo cuales tienen pétalos más grandes. El grupo 3 se queda solo con las virginicas más grandes en todas las variables, por eso todas sus medias están por encima de las de la especie.
+
+### Método 2: distancia Manhattan y enlace promedio
+
+```{r}
+d2 = dist(X, method = "manhattan")
+J2 = hclust(d2, method = "average")
+
+plot(J2, hang = -1, labels = FALSE, lwd = 1, col = "blue", main = "Dendrograma: Manhattan + promedio", sub = "objetos", xlab = "n", ylab = "distancia")
+rect.hclust(J2, k = 3, border = "darkgreen")
+```
+
+```{r}
+tail(J2$height, 5)
+plot(rev(J2$height)[1:10], type = "b", pch = 19, main = "Alturas de fusión (método 2)", xlab = "número de grupos", ylab = "distancia")
+```
+
+```{r}
+grupo2 = cutree(J2, k = 3)
+Resultado2 = cbind(iris, grupo = grupo2)
+head(Resultado2)
+```
+
+```{r}
+T2 = table(Resultado2$Species, Resultado2$grupo)
+T2
+sum(T2) - sum(diag(T2))
+```
+
+```{r}
+medias_grupo2 = aggregate(iris[, 1:4], by = list(grupo = grupo2), FUN = mean)
+
+medias_especie
+medias_grupo2
+medias_grupo2[, 2:5] - medias_especie[, 2:5]
+```
+
+El comportamiento es casi el mismo que en el método 1, donde el grupo 1 coincide exactamente con setosa, el grupo 2 tiene pétalos más grandes que versicolor ($+0.14$ y $+0.11$) por las 14 virginicas que agarró y el grupo 3 sobrestima a virginica de la misma manera. Las diferencias son ligeramente menores que en el método 1 porque se clasificó mal una virginica menos.
+
+## Prueba de k=2 grupos
+
+Dado que las agrupaciones simplemente no confunden lo que es una setosa del resto de plantas, naturalmente se puede pensar que el número de grupos óptimo será un $k=2$. A pesar de que la matriz de confusión mostrará 0 errores si agrupamos las otras dos especies juntas, realizar el modelo con menos grupos que especies perderá información. Ya no seremos capaces de separar un versicolor de virginica.
+
+```{r}
+d2 = dist(X, method = "manhattan")
+J2 = hclust(d2, method = "average")
+
+plot(J2, hang = -1, labels = FALSE, lwd = 1, col = "blue", main = "Dendrograma: Manhattan + promedio", sub = "objetos", xlab = "n", ylab = "distancia")
+rect.hclust(J2, k = 2, border = "darkgreen")
+```
+
+```{r}
+grupo2 = cutree(J2, k = 2)
+Resultado2 = cbind(iris, grupo = grupo2)
+head(Resultado2)
+```
+
+```{r}
+T2 = table(Resultado2$Species, Resultado2$grupo)
+T2
+```
+
+### Conclusión
+
+Ambos métodos se evaluaron con $k=3$, que es el número de especies en los datos. En los dos dendrogramas la fusión más alta es la que separa a setosa del resto . Esto coincide con el análisis descriptivo, donde setosa es la especie más pequeña y no se traslapa con las demás en las variables de pétalo. Por eso, en ambos métodos setosa queda clasificada sin ningún error.
+
+La prueba con $k=2$ sufiere que esa es la división más natural de los datos, siendo un grupo de setosa y el otro junta a versicolor y virginica. Sin embargo, este modelo no responde al problema, porque ya no distingue entre esas dos especies. Con $k=3$, todos los errores vienen del traslape entre versicolor y virginica. Para ambos métodos, el grupo de versicolor tiene pétalos más grandes que la especie real, y el de virginica sobrestima a la especie porque solo conserva a las flores más grandes.
+
+En clasificaciónm los dos métodos son prácticamente iguales, donde el método 1 clasifica mal 16 (89.3% de aciertos) y el otro unas 15 (90%). En el método 1 (euclidiana + Ward) se ven tres ramas bien definidas y el corte en $k=3$ tiene respaldo. En el método 2 (Manhattan + promedio) la segunda y tercera fusión tienen alturas casi iguales, así que el corte en $k=3$ depende solo de saber que hay tres especies realmente. Se considera mejor el método 1, ya que aunque clasifica mal una flor más, su dendrograma separa con claridad los tres grupos y forma grupos más compactos.
+
 ## **Declaratoria de uso de IA durante el desarrollo del trabajo**
 
 No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.
