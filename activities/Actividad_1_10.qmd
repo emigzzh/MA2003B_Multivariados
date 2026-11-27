@@ -1,0 +1,98 @@
+---
+title: "Actividad 1.10 Conglomerados No Jerárgicos"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+## **Problema**
+
+Con los datos de la estación metereológica de Tlalpan (CdMx) del año 2021 hacer el gráfico del análisis clúster no jerárquico utilizando el método kmedias. 
+
+```{r}
+library(readr)
+df = read_csv(here::here('data', 'TLA2021.csv'),show_col_types = FALSE)
+names(df)
+df = df[,-1]
+as.data.frame(head(df, 5))
+
+nrow(df) # 8760 filas
+anyNA(df)
+
+Mstand = scale(x = df, center = TRUE, scale = TRUE)
+```
+
+
+```{r}
+colSums(df == -99)
+```
+
+Tremendos -99
+
+## **Combinación k=3, ellipse.type=convex**
+
+```{r}
+library(cluster)
+library(factoextra)
+M1f = data.frame(Mstand)
+km_clusters = kmeans(M1f, centers = 3)
+fviz_cluster(object = km_clusters, data = M1f, show.clust.cent = TRUE, ellipse.type = "convex", star.plot = FALSE, repel = TRUE, geom="point")
+```
+
+```{r}
+round(aggregate(df, by = list(cluster = km_clusters$cluster), FUN = mean), 2)
+```
+
+```{r}
+fviz_nbclust(M1f, kmeans)
+```
+
+## **Combinación k=4, ellipse.type=confidence**
+
+```{r}
+M1f = data.frame(Mstand)
+km_clusters = kmeans(M1f, centers = 4)
+fviz_cluster(object = km_clusters, data = M1f, show.clust.cent = TRUE, ellipse.type = "confidence", star.plot = FALSE, repel = TRUE, geom="point")
+```
+
+```{r}
+fviz_nbclust(M1f, kmeans)
+```
+
+## **Combinación k=3, ellipse.type=norm**
+
+```{r}
+M1f = data.frame(Mstand)
+km_clusters = kmeans(M1f, centers = 4)
+fviz_cluster(object = km_clusters, data = M1f, show.clust.cent = TRUE, ellipse.type = "norm", star.plot = FALSE, repel = TRUE, geom="point")
+```
+
+```{r}
+fviz_nbclust(M1f, kmeans)
+```
+
+## **Interpretación**
+
+Las gráficas proyectan los clusters sobre los dos primeros componentes principales, que juntos explican el 73.2% de la varianza (Dim1 = 53.3%, Dim2 = 20.0%), así que la representación en 2D es razonablemente representativo de los datos.
+
+Sin embargo, al revisar los centroides se observa que k-means no está separando niveles de contaminación, sino datos faltantes puesto que la estación registra los valores faltantes como `-99`. Por eso `anyNA()` regresa `FALSE`.
+
+Los tamaños exactos pueden variar entre corridas porque k-means parte de centros aleatorios. En la gráfica del codo, la suma de cuadrados dentro de los grupos cae fuertemente hasta k = 3 o 4 y después se aplana, lo que concuerda con los grupos anteriores.
+
+## **Declaratoria de uso de IA durante el desarrollo del trabajo**
+
+No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.

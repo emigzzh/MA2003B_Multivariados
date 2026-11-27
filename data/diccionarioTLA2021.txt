@@ -1,0 +1,12 @@
+CO = Monóxido de carbono, ppm (partes por millón)
+CO2 = Dióxido de carbono, ppm
+NO = Monóxido de nitrógeno, ppb  (partes por billón)
+NO2 = Dióxido de nitrógenno, ppb
+NOX = Óxidos de nitrógeno, ppb
+O3 = Ozono, ppb
+PM10 = Partículas menores a 10 micrométros, $\mu gr/m^3$
+PM25 = Partículas menores a 2.5 micrómetros, $\mu gr/m^3$
+TMP = Temperatura en grados Celsius
+RH = humedad relativa, en porcentaje
+WSP = Velocidad del viento, m/s
+WDR = Dirección del viento, grados Azimut
