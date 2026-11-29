@@ -1,0 +1,946 @@
+---
+title: "Formulario de Estadística Multivariada"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    documentclass: extarticle
+    papersize: letter
+    fontsize: 8pt
+    linestretch: 1
+    geometry:
+      - margin=1.2cm
+    highlight-style: tango
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\},fontsize=\footnotesize}
+        \setlength{\parskip}{2pt}
+        \setlength{\parindent}{0pt}
+        \usepackage[explicit]{titlesec}
+        \titleformat{\section}{\normalfont\Large\bfseries}{}{0pt}{#1}[\titlerule]
+        \titleformat{\subsection}{\normalfont\large\bfseries}{}{0pt}{\colorbox{gray!25}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\strut #1}}}
+        \titleformat{\subsubsection}{\normalfont\normalsize\bfseries}{}{0pt}{\fcolorbox{gray!60}{gray!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\strut #1}}}
+        \titlespacing*{\section}{0pt}{8pt}{3pt}
+        \titlespacing*{\subsection}{0pt}{6pt}{2pt}
+        \titlespacing*{\subsubsection}{0pt}{4pt}{1pt}
+        \usepackage{enumitem}
+        \setlist{itemsep=0pt,topsep=1pt,parsep=0pt,partopsep=0pt}
+        \usepackage{titling}
+        \pretitle{\begin{center}\Large}
+        \posttitle{\par\end{center}}
+        \preauthor{\begin{center}\normalsize}
+        \postauthor{\par\end{center}\vspace{-1.5em}}
+        \predate{}\postdate{}
+        \setlength{\droptitle}{-1cm}
+        \let\oldtexttt\texttt
+        \usepackage{luacolor,lua-ul}
+        \renewcommand{\texttt}[1]{\highLight[gray!20]{\oldtexttt{#1}}}
+        \usepackage{ragged2e}
+        \AtBeginDocument{\RaggedRight}
+
+        \usepackage{multicol}
+        \setlength{\columnsep}{0.6cm}        
+        \setlength{\columnseprule}{0.3pt}    
+execute:
+  eval: false
+  warning: false
+  message: false
+---
+
+# 1. Interdependencia
+
+## 1.1 Normalidad Univariada
+
+```{=latex}
+\begin{multicols}{2}
+```
+
+**Momentos.**
+
+1. **Valor esperado**: $E(h(X))=\sum h(X)\,P(x)$ (discreta), $E(h(X))=\int_{-\infty}^{\infty} h(X) f(x)\,dx$ (continua).
+2. **Varianza**: $Var(X)=E[(X-\mu)^2]$.
+3. **Sesgo**: $\alpha_3=E[(X-\mu)^3]/\sigma^3$.
+   1. $=0$ simétrica; $>0$ sesgo la derecha; $<0$ la izquierda.
+   2. $<0.5$ aprox. simétrica; $0.5-1$ moderadamente; $>1$ muy sesgada.
+4. **Curtosis**: $\alpha_4=E[(X-\mu)^4]/\sigma^4$; normal $\Rightarrow \alpha_4=3$.
+   1. Centrada en cero (exceso): $K=\alpha_4-3$.
+   2. $K>0$ leptocúrtica (pico pronunciado, colas pesadas); $K=0$ mesocúrtica; $K<0$ platicúrtica (pico plano, colas ligeras).
+
+**Estandarización + QQ-plot.** Si $X\sim N(\mu,\sigma^2)$ y $z=(x-\mu)/{\sigma}$, entonces $Z\sim N(0,1)$ y $P(X\le x)=P(Z\le z)=\Phi(z)$. Para el qq-plot se ordenan los datos y a cada $x_{(i)}$ se le asigna la probabilidad acumulada $p_i=(i-0.5)/n$. Con eso, $z_i=\Phi^{-1}(p_i)$. Si $X$ es normal, los puntos $(z_i, x_{(i)})$ caen sobre la recta $x=\sigma z+\mu$.
+
+- Ambas colas **arriba** de la línea (forma de U o convexa): sesgo a la derecha.
+- Ambas colas **abajo** (forma de $\cap$ o cóncava): sesgo a la izquierda.
+- Cola izquierda abajo y derecha arriba: colas pesadas (leptocúrtica).
+- Cola izquierda arriba y derecha abajo: colas ligeras (platicúrtica).
+- Lo anterior son comportamientos generales, chequen las medidas.
+
+```{=latex}
+\end{multicols}
+```
+
+**Pruebas de normalidad.** $H_0$: $X\sim N(\mu,\sigma^2)$; $H_1$: $X$ no sigue una normal.
+
+| Prueba | Estadístico / idea | Ventajas | Desventajas | Cuándo usar |
+|:-------------|:------------------------------|:--------------------|:--------------------|:--------------------|
+| **Kolmogorov-Smirnov** | $D=\max\lvert F_n(x)-F_0(x)\rvert$: mayor diferencia vertical entre la acumulada empírica y la teórica | No supone una distribución específica; sirve para comparar dos muestras | Requiere $\mu$ y $\sigma$ conocidas; mismo peso a toda la distribución (no corrige colas); menos potente | Comparar con una distribución teórica; algunos autores la prefieren con $n$ grande |
+| **Lilliefors** | K-S con $\mu$ y $\sigma$ estimadas de la muestra | Adaptada a la normal; no necesita conocer los parámetros | Aún menos potente que K-S para otras distribuciones | $\mu$ y $\sigma$ desconocidas |
+| **Anderson-Darling** | [...] | Más peso en las colas; muy potente | El valor $p$ sale de simulación; depende de $n$; menos intuitiva | $n>50$ o cuando importan las colas |
+| **Ryan-Joiner** | Correlación entre $x_{(i)}$ y $z_i$, con $p_i=\frac{i-0.375}{n+0.25}$; normal $\Rightarrow RJ\approx1$ | Fácil de interpretar; potente para cualquier $n$ | Casi no está en paquetes; afectada por atípicos | $n$ pequeño, junto con el QQ-plot |
+| **Shapiro-Wilk** | Mismo principio que Ryan-Joiner (correlación) | La más potente y difundida | Pierde potencia con $n$ muy grande | $n<50$ |
+| **Jarque-Bera** | [...] | Simple; evalúa sesgo y curtosis a la vez | Solo detecta fallas de sesgo o curtosis; la $\chi^2_2$ falla con $n$ pequeño | $n$ grande |
+
+Las pruebas pueden contradecirse entre sí. Siempre se complementa con las medidas y con las gráficas.
+
+```{r}
+library(moments); library(nortest); library(e1071) # cuidado con el uso de libreria
+mean(x); median(x); (min(x) + max(x))/2; quantile(x); var(x); sd(x)
+moments::skewness(x)
+moments::kurtosis(x)                    # alpha_4 (normal ~ 3)
+e1071::kurtosis(x)                      # exceso K (normal ~ 0)
+boxplot(x)
+hist(x, freq = FALSE); lines(density(x), col = "red")
+curve(dnorm(x, mean = mean(x), sd = sd(x)), add = TRUE, col = "blue")
+qqnorm(x); qqline(x, col = "red")
+car::qqPlot(x)                          # QQ-plot con bandas
+z <- qnorm(((1:n) - 0.5)/n)             # z_i a mano
+shapiro.test(x)                         # n < 50
+nortest::ad.test(x)                     # n > 50
+nortest::lillie.test(x)                 # K-S con mu y sigma estimadas
+ks.test(x, "pnorm", mu, sigma)          # K-S con mu y sigma conocidas
+moments::jarque.test(x)                 # Falta prueba de ryan joiner
+```
+
+---
+
+## 1.2 Transformaciones y Escalamiento
+
+```{=latex}
+\begin{multicols}{2}
+```
+
+**Box-Cox.** Familia indexada por $\lambda$, que se elige por máxima verosimilitud:
+$$x^{(\lambda)}=\begin{cases}\dfrac{x^\lambda-1}{\lambda} & \lambda\neq0\\[4pt] \log x & \lambda=0\end{cases}$$
+
+- Requiere $x>0$. Si hay ceros, se traslada ($x+1$) o se quitan.
+- Se puede usar la $\lambda$ exacta o una aproximación práctica: $\lambda\approx0.5\Rightarrow\sqrt x$; $\lambda\approx0\Rightarrow\log x$; $\lambda\approx-1\Rightarrow 1/x$.
+- YJ maximiza p-value a propósito, por lo que hay que tomar los resultados de la prueba de normalidad con cautela.
+
+**Yeo-Johnson.** Generaliza Box-Cox y admite cualquier valor de $y$, incluso negativos:
+$$y^{(\lambda)}=\begin{cases}\dfrac{(y+1)^\lambda-1}{\lambda} & y\ge0,\ \lambda\neq0\\[4pt] \log(y+1) & y\ge0,\ \lambda=0\\[4pt] -\dfrac{(-y+1)^{2-\lambda}-1}{2-\lambda} & y<0,\ \lambda\neq2\\[4pt] -\log(-y+1) & y<0,\ \lambda=2\end{cases}$$
+
+- $\lambda$ por máxima verosimilitud de $\lambda\in[-2,2]$ y se elige el que maximiza el valor $p$ de una prueba de normalidad Anderson-Darling.
+
+```{=latex}
+\end{multicols}
+```
+
+```{r}
+library(MASS); library(VGAM); library(nortest)
+bc <- boxcox(lm(x ~ 1))                  # o boxcox(lm(y ~ x)); requiere x > 0
+# `boxcox(lm(x ~ 1))` transforma una variable; `boxcox(lm(y ~ x))` transforma $y$ en la relación con $x$.
+l  <- bc$x[which.max(bc$y)]              # lambda de máxima verosimilitud
+x_bc <- (x^l - 1)/l                      # transformación exacta
+x_ap <- sqrt(x)                          # aproximación (l ~ 0.5)
+# Yeo-Johnson: lambda que maximiza el p de Anderson-Darling
+# Para elegir la mejor transformación se comparan en una tabla: `summary`, sesgo, curtosis y varias pruebas (AD, SW, K-S, JB). Referencia: paquete `bestNormalize`.
+lp <- seq(-2, 2, 0.001)
+pv <- sapply(lp, \(l) ad.test(yeo.johnson(x, lambda = l))$p.value)
+plot(lp, pv, type = "l", xlab = "Lambda", ylab = "Valor p")
+x_yj <- yeo.johnson(x, lambda = lp[which.max(pv)])
+yj <- car::powerTransform(x, family = "yjPower"); yj$lambda
+```
+
+**Escalamiento.**
+
+```{r}
+x_mm  <- (x - min(x))/(max(x) - min(x))  # Min-Max, en [0,1]; muy afectado por atípicos
+x_nor <- x / sqrt(sum(x^2))              # Normalizado, x/||x||; escala muy pequeña, se usa poco
+x_z   <- (x - mean(x))/sd(x)             # Estándar, media 0 y sd 1; qué tan lejos de la media
+x_rob <- (x - median(x))/IQR(x)          # Robusto, mediana 0; poco afectado por atípicos
+# Toda la base M (mismo método para todas las variables)
+min_max <- function(x) (x - min(x))/(max(x) - min(x))
+M1 <- as.data.frame(lapply(M, min_max))
+Z  <- scale(M)                           # estándar
+```
+
+---
+
+## 1.3 Matrices y Distancias Estadística
+
+**Matriz de datos.** $X_{n\times p}$: cada renglón es un individuo y cada columna es una variable.
+
+- **Vector de medias:** $\bar x=\frac1n X^T\mathbf 1$.
+- **Matriz de covarianzas:** $S_{p\times p}=\frac1n(X-\mathbf 1\bar x^T)^T(X-\mathbf 1\bar x^T)$. Sesgado (cuidado), simétrica y con las varianzas en la diagonal.
+- **Matriz de correlación:** $r_{ik}={s_{ik}}/{\sqrt{s_{ii}s_{kk}}}$, o en forma matricial $R_{p\times p}=V^{-1/2}SV^{-1/2}$, con $V^{1/2}$ la diagonal de desviaciones estándar.
+- **Versión poblacional:** $\mu=E(X)$, $\Sigma=E[(X-\mu)(X-\mu)^T]$ y $\rho=V^{-1/2}\Sigma V^{-1/2}$. Para matrices de constantes, $E(X+Y)=E(X)+E(Y)$, $E(AXB)=A\,E(X)\,B$.
+
+**Valores y vectores propios.** $Se=\lambda e$. La proporción de varianza de cada valor propio es $\lambda_i/\sum\lambda_j$. Con $S$ domina la variable con mayor varianza (por escala); con $R$ todas pesan igual de entrada.
+
+```{r}
+X <- data.matrix(df); n <- nrow(X); p <- ncol(X); t(A); solve(A); det(A); A %*% B
+x_bar <- t(X) %*% rep(1, n) / n             # = colMeans(X)
+Xc <- X - matrix(x_bar, n, p, byrow = TRUE) # datos centrados
+S  <- t(Xc) %*% Xc / n                      # = cov(X) * (n-1)/n
+V  <- diag(sqrt(diag(S)))                   # desviaciones estándar
+R  <- solve(V) %*% S %*% solve(V)           # = cor(X)
+eS <- eigen(S); eS$values; eS$vectors
+eS$values / sum(eS$values)                  # proporción de varianza
+eigen(R)
+```
+
+Un concepto necesario para la agrupación de individuos es el concepto de distancia.
+
+- **Euclidiana:** $d(P,Q)=\sqrt{(x_1-y_1)^2+\dots+(x_p-y_p)^2}$. Los puntos equidistantes forman círculos. Queda dominada por la variable con mayor variabilidad.
+- **Estadística (euclidiana estandarizada):** $d(P,Q)=\sqrt{\dfrac{(x_1-y_1)^2}{s_{11}}+\dots+\dfrac{(x_p-y_p)^2}{s_{pp}}}$. Le da menos peso a la coordenada con más variabilidad. Los equidistantes forman elipses alineadas con los ejes. No toma en cuenta la correlación.
+- **Mahalanobis:** $d^2(x,\bar x)=(x-\bar x)^TS^{-1}(x-\bar x)$. Toma en cuenta varianzas y correlaciones donde los equidistantes forman elipses inclinadas.
+- Un punto puede estar más lejos del centroide que el origen en distancia euclidiana, pero más cerca en Mahalanobis, porque está dentro de la nube de datos.
+
+**Propiedades de una distancia:** $d(P,Q)=d(Q,P)$; $d(P,Q)>0$ si $P\neq Q$; $d(P,P)=0$; $d(P,Q)\le d(P,R)+d(R,Q)$ (desigualdad del triángulo).
+
+**Contornos de densidad constante.** $(x-\mu)^T\Sigma^{-1}(x-\mu)=c^2$ son elipsoides centrados en $\mu$, con ejes en la dirección de los vectores propios $e_i$ de $\Sigma$ y semiejes $c\sqrt{\lambda_i}$. $\Sigma^{-1}$ tiene los mismos vectores propios con valores $1/\lambda_i$.
+
+**Varianza generalizada.** $|S|$ resume toda la variación en un número: área ($p=2$), volumen ($p=3$) o hipervolumen.
+
+- Para $p=2$, $|S|=s_{11}s_{22}(1-r_{12}^2)$: a más correlación, menor volumen, y si $|r_{12}|=1$, $|S|=0$.
+- $|S|=\prod\lambda_i$ y $tr(S)=\sum\lambda_i$.
+
+```{r}
+stars(M); TeachingDemos::faces2(M)
+dist(X, method = "euclidean")                          # matriz de distancias
+d2 <- mahalanobis(X, center = colMeans(X), cov = cov(X)) # d^2 de cada renglón
+# a mano para un punto x
+t(x - colMeans(X)) %*% solve(cov(X)) %*% (x - colMeans(X))
+det(S)                                      # varianza generalizada
+```
+
+**Geometría.** Con la variable centrada, $s_{kk}=\frac1n\lVert x_k-\bar x_k\mathbf 1\rVert^2$: la longitud del vector es proporcional a su desviación estándar. Entonces, con dos variables centradas, $r_{ik}=\cos\theta_{ik}$. Por Cauchy-Schwarz, $|r_{ik}|\le1$, con igualdad solo si $x_i=a\,x_k$.
+
+**Independencia y correlación.** La independencia es un concepto probabilístico: $f(x,y)=f(x)f(y)$. Implica correlación cero (si hay varianzas finitas), pero no al revés. Solo bajo normalidad, $\rho=0$ equivale a independencia.
+
+---
+
+## 1.4 La normal multivariada
+
+**Densidad.** El término univariado $\left(\frac{x-\mu}{\sigma}\right)^2=(x-\mu)(\sigma^2)^{-1}(x-\mu)$ se generaliza a la distancia de Mahalanobis $(x-\mu)^T\Sigma^{-1}(x-\mu)$.
+$$f(x)=\frac{1}{(2\pi)^{p/2}|\Sigma|^{1/2}}\exp\left(-\tfrac12(x-\mu)^T\Sigma^{-1}(x-\mu)\right),\qquad X\sim N_p(\mu,\Sigma)$$
+
+Casi todas las técnicas multivariadas la suponen. Aunque la población no sea normal, por el TLC multivariado muchos estadísticos tienden a ella.
+
+En la normal bivariada, todo se resume a $\rho_{12}=\sigma_{12}/\sqrt{\sigma_{11}\sigma_{22}}$, $|\Sigma|=\sigma_{11}\sigma_{22}(1-\rho_{12}^2)$ y $z_i=\frac{x_i-\mu_i}{\sqrt{\sigma_{ii}}}$:
+$$f(x_1,x_2)=\frac{1}{2\pi\sqrt{\sigma_{11}\sigma_{22}(1-\rho_{12}^2)}}\exp\left(-\frac{z_1^2+z_2^2-2\rho_{12}z_1z_2}{2(1-\rho_{12}^2)}\right)$$
+
+- Si $\rho_{12}=0$, $f(x_1,x_2)=f_1(x_1)f_2(x_2)$: las marginales son normales e independientes, y $P(X_1\le a,X_2\le b)=P(X_1\le a)\,P(X_2\le b)$.
+
+**Contornos.** $(x-\mu)^T\Sigma^{-1}(x-\mu)=c^2$ son elipses centradas en $\mu$ con ejes $\pm c\sqrt{\lambda_i}\,e_i$. Se sabe que $(X-\mu)^T\Sigma^{-1}(X-\mu)\sim\chi^2_p$. Entonces el elipsoide sólido $\{x:(x-\mu)^T\Sigma^{-1}(x-\mu)\le\chi^2_p(\alpha)\}$ tiene probabilidad $1-\alpha$. Para $p=2$: $\chi^2_2(0.10)=4.605$ (contorno que encierra el 90%), $\chi^2_2(0.50)=1.386$ (50%) y $5.99$ (95%). Un corte más alto de la campana da una elipse más chica, que encierra menos probabilidad.
+
+```{r}
+library(mnormt)
+pmnorm(c(3, 2), mu, Sigma)                     # P(X1 <= 3, X2 <= 2)
+pnorm(3, mu[1], sqrt(Sigma[1,1])) *
+  pnorm(2, mu[2], sqrt(Sigma[2,2]))            # igual si Sigma es diagonal
+x1 <- seq(-3, 3, 0.1); x2 <- seq(-3, 3, 0.1)
+f  <- function(a, b) dmnorm(cbind(a, b), mu, Sigma)
+z  <- outer(x1, x2, f)
+persp(x1, x2, z, theta = -30, phi = 25, expand = 0.6, ticktype = "detailed")
+contour(x1, x2, z, levels = c(0.01, 0.05, 0.1))
+X  <- MASS::mvrnorm(5000, mu, Sigma)           # simular la normal
+D2 <- mahalanobis(X, center = mu, cov = Sigma)
+mean(D2 <= qchisq(0.90, df = 2))               # ~ 0.90 dentro del contorno
+```
+
+**Propiedades** de $X\sim N_p(\mu,\Sigma)$:
+
+- Toda combinación lineal es normal: $a^TX\sim N(a^T\mu,\ a^T\Sigma a)$.
+- Con $A_{q\times p}$ y $d_{p\times1}$ constantes: $AX+d\sim N_q(A\mu+d,\ A\Sigma A^T)$.
+- Con $X_i$ independientes $N(\mu_i,\sigma_i^2)$: $V_1=\sum c_iX_i\sim N\left(\sum c_i\mu_i,\ \sum c_i^2\sigma_i^2\right)$. Para $V_2=\sum b_iX_i$, $Cov(V_1,V_2)=\sum b_ic_i\sigma_i^2$, y son independientes si vale 0 (con varianzas iguales, si $b^Tc=0$).
+- Todo subconjunto de variables es normal multivariado: $X_1\sim N_q(\mu_1,\Sigma_{11})$. En particular, cada variable es normal univariada.
+- $X_1$ y $X_2$ son independientes si y solo si $\Sigma_{12}=0$. Las distribuciones condicionales también son normales.
+
+---
+
+## 1.5 Validación de la Normal Multivariada
+
+**Validación** (además de las pruebas):
+
+1. **Univariada:** basta con que una variable no sea normal para descartar la normal multivariada. Es condición necesaria, no suficiente.
+2. **Contornos:** con $n$ grande, cerca del $(1-\alpha)100\%$ de las observaciones debe cumplir $d_j^2\le\chi^2_p(\alpha)$. Se compara la proporción con varios $\alpha$.
+3. **QQ-plot $\chi^2$:** se ordenan las $d^2_{(j)}$ y se grafican contra $q_j=\chi^2_p\left(\frac{j-0.5}{n}\right)$. Con normalidad, los puntos forman una recta de pendiente 1.
+   - La curtosis levanta o baja las dos colas; el sesgo deforma más una cola, y se nota en la cola superior.
+   - Puntos muy arriba en la cola superior: observaciones extremas. Puntos debajo de la recta en la cola superior: menos extremos de lo esperado (curtosis negativa).
+   - A diferencia del QQ-plot univariado, cada observación se resume en su $d^2$ y se compara con una $\chi^2_p$, no con una normal.
+
+**Pruebas** (paquete `MVN`). $H_0$: los datos vienen de una normal multivariada.
+
+- **Mardia:** sesgo y curtosis multivariados. Da dos valores $p$ y se rechaza si cualquiera es menor que $\alpha$.
+- **Royston:** Shapiro-Wilk multivariada para platicúrticas y Shapiro-Francia para leptocúrticas.
+- **Henze-Zirkler:** distancia entre la distribución empírica y la teórica.
+
+```{r}
+library(MVN)
+n <- nrow(X); p <- ncol(X)
+d2 <- mahalanobis(X, colMeans(X), cov(X))
+q  <- qchisq(((1:n) - 0.5)/n, df = p)
+plot(q, sort(d2)); abline(0, 1, col = "red")   # QQ-plot chi^2
+mean(d2 <= qchisq(0.5, df = p))                # ~ 0.5 dentro del contorno del 50%
+res <- mvn(X, mvn_test = "mardia")             # "hz", "royston"
+res$multivariate_normality
+res$univariate_normality; summary(res)
+dens <- MASS::kde2d(X[, 1], X[, 2], n = 50)    # densidad estimada (p = 2)
+persp(dens$x, dens$y, dens$z); contour(dens$x, dens$y, dens$z)
+```
+
+---
+
+## 1.6 Componentes principales
+
+**Idea.** Representar $X_{n\times p}$ con $r<p$ combinaciones lineales no correlacionadas (componentes) que conserven casi toda la información (varianza); las otras $p-r$ se desprecian. Geométricamente, se rotan los ejes hasta alinearlos con la nube: los vectores propios dan las direcciones y los valores propios cuánto se extiende la nube en cada una.
+
+**Supuestos.** Variables numéricas y **correlacionadas**; $n$ mucho mayor que $p$ (al menos 15 veces). No requiere normalidad ni homocedasticidad. Con normalidad, $Y=Q^T(X-\mu)\sim N_p(0,\Lambda)$ y la interpretación es más rica.
+
+**Algoritmo.** Para cada $i$ se maximiza $Var(a_i^TX)=a_i^T\Sigma a_i$ sujeto a $a_i^Ta_i=1$ y $Cov(a_i^TX,a_k^TX)=0$ para $k<i$. Con multiplicadores de Lagrange se llega a $\Sigma a=\lambda a$, así que $a_i=e_i$ y $Var(Y_i)=\lambda_i$, con $\lambda_1\ge\dots\ge\lambda_p$.
+
+- $\Sigma=Q\Lambda Q^T$ (descomposición espectral), con $Q$ ortogonal cuyas columnas son los $e_i$.
+- Varianza total: $\sum\sigma_{ii}=tr(\Sigma)=tr(\Lambda)=\sum\lambda_i$. Proporción del componente $k$: $\lambda_k/\sum\lambda_i$.
+- Correlación entre componente y variable: $\rho_{Y_i,X_k}=\dfrac{e_{ik}\sqrt{\lambda_i}}{\sqrt{\sigma_{kk}}}$. El peso de la variable depende de su coeficiente, de la varianza del componente y de la varianza de la variable.
+- **Puntuaciones (scores):** $Y=X_cQ$, con los datos centrados (o $Z$ si se usa $R$).
+
+**¿$S$ o $R$?** Con escalas distintas, $S$ queda dominada por las variables de mayor varianza (en la Act. 1.7, PNB y ProdElec daban el 99.99%). Se estandariza: $Cov(Z)=R$ y la varianza total es $p$. Las puntuaciones con $R$ se calculan con $Z$.
+
+**SVD.** $X_c=UDV^T$: $V$ tiene los vectores propios (coeficientes), $\lambda_i=d_i^2/(n-1)$ y las puntuaciones son $UD=X_cV$. `prcomp()` usa SVD; `princomp()` y `eigen()` usan la descomposición espectral.
+
+**Cuántos componentes.** Codo del gráfico de sedimentación (scree), porcentaje acumulado suficiente (por ejemplo, 80%) y, con $R$, Kaiser ($\lambda>1$).
+
+**Interpretación.**
+
+- Coeficientes grandes en valor absoluto: la variable contribuye al componente. Signos opuestos: el componente contrasta esas variables.
+- **Biplot:** cada flecha es una variable. Ángulo pequeño: correlación alta; casi $90^\circ$: casi nula; sentidos opuestos: negativa. Un individuo hacia la dirección de una flecha tiene valor alto en esa variable. Individuos muy alejados son posibles atípicos.
+- El signo de los vectores propios es arbitrario (`princomp()` puede voltearlo); la interpretación no cambia.
+- Si los valores propios son parecidos (contornos casi circulares), no se puede reducir la dimensión.
+
+```{r}
+S <- cov(X); R <- cor(X)
+eS <- eigen(S); eR <- eigen(R)
+eR$values / sum(diag(R)); cumsum(eR$values) / p   # proporción y acumulada
+Z <- scale(X); Y <- Z %*% eR$vectors              # puntuaciones con R
+cp <- princomp(X, cor = TRUE)                     # cor = FALSE usa S
+summary(cp); cp$loadings; cp$scores; cp$sdev
+screeplot(cp, type = "lines"); biplot(cp)
+acp <- prcomp(X, scale = TRUE)                    # SVD
+summary(acp); acp$rotation; acp$x
+library(FactoMineR); library(factoextra)
+cpR <- PCA(X, scale.unit = TRUE, graph = FALSE)   # FALSE usa S
+cpR$eig; cpR$var$cor; cpR$var$contrib
+fviz_screeplot(cpR, addlabels = TRUE)
+fviz_pca_ind(cpR); fviz_pca_var(cpR, repel = TRUE)
+fviz_contrib(cpR, choice = "var", axes = 1)       # línea roja = 100/p %
+dimdesc(cpR, axes = 1:2)                          # variables significativas por dimensión
+```
+
+---
+
+## 1.8 Análisis factorial
+
+**Idea.** Supone que hay variables latentes (factores) no observables que explican las correlaciones entre las variables observadas. Reduce $p$ variables a $m<p$ factores que deben poder interpretarse con las variables originales.
+
+- Modelo ortogonal (factores no correlacionados) u oblicuo (factores correlacionados).
+- **EFA** (exploratorio): se interpretan las cargas para descubrir la estructura. **CFA** (confirmatorio): el número y nombre de los factores vienen de una teoría previa.
+
+**Modelo de factores ortogonales.** $X-\mu=LF+\varepsilon$, con $E(F)=0$, $Cov(F)=I$, $E(\varepsilon)=0$, $Cov(\varepsilon)=\Psi$ diagonal y $Cov(\varepsilon,F)=0$.
+
+- $\Sigma=LL^T+\Psi$ y $Cov(X,F)=L$: la carga $l_{ij}$ es la covarianza (correlación, si se usa $R$) entre la variable $i$ y el factor $j$.
+- $\sigma_{ii}=\underbrace{l_{i1}^2+\dots+l_{im}^2}_{h_i^2\ \text{comunalidad}}+\underbrace{\psi_i}_{\text{unicidad}}$. La comunalidad es la parte de la varianza que explican los factores comunes; la unicidad, la parte específica de la variable.
+- **Rotación:** con $T$ ortogonal, $L^*=LT$ y $F^*=T^TF$ dan la misma $\Sigma$, así que $L$ no es única. La comunalidad y $\Psi$ no cambian. Esta ambigüedad justifica rotar para interpretar mejor.
+
+**¿Tiene sentido hacer AF?** (verificación de supuestos)
+
+- Correlaciones por pares significativas y mayores a 0.3. Si no hay correlación no tiene sentido; si todas son altísimas, tampoco. Variables que son transformaciones de otras ($x$ y $\ln x$) inflan las correlaciones.
+- **Bartlett (esfericidad).** $H_0$: $R=I$ (no hay correlación); $H_1$: $R\neq I$. Se busca **rechazar**.
+  $$\chi^2=-\left[n-1-\frac{2p+5}{6}\right]\ln|R|,\qquad gl=\frac{p(p-1)}{2}$$
+  Si $R\approx I$, $|R|\approx1$ y $\ln|R|\approx0$. Con correlaciones altas, $|R|\approx0$ y el estadístico es grande. Supone normalidad; mejora con $n>10p$.
+- **Correlación parcial.** Relación entre $X_i$ y $X_j$ quitando el efecto del resto: $r_{ij\cdot\text{resto}}=-\dfrac{p_{ij}}{\sqrt{p_{ii}p_{jj}}}$, con $P=R^{-1}$. Debe ser **baja** si las variables comparten factores comunes.
+- **KMO:** $KMO=\dfrac{\sum\sum_{i\neq j}r_{ij}^2}{\sum\sum_{i\neq j}r_{ij}^2+\sum\sum_{i\neq j}a_{ij}^2}$, con $a_{ij}$ las parciales. El $MSA_i$ es lo mismo fijando la variable $i$ y detecta variables problemáticas. $KMO\ge0.8$ alta correlación; $0.7$ a $0.8$ media; $\le0.5$ baja. En general, se acepta si $KMO>0.5$.
+- Linealidad (si se usan correlaciones de Pearson); con ítems ordinales, correlaciones policóricas. Se recomienda $n\ge50$ o 15 veces el número de variables.
+
+**Métodos de estimación.**
+
+| Método | Cómo | Ventaja | Desventaja |
+|:----------------|:--------------------------------|:----------------------|:----------------------|
+| **Componentes principales** | $L=[\sqrt{\lambda_1}e_1\ \cdots\ \sqrt{\lambda_m}e_m]$ y $\Psi=\text{diag}(S-LL^T)$. Con $m=p$, $h_i^2=1$ | Siempre da solución; las cargas no cambian con $m$ | Sesgado si las comunalidades son bajas; mezcla varianza común y específica |
+| **Ejes principales (PAF)** | Itera: diagonal de $R$ con comunalidades estimadas y $R-\Psi=LL^T$ | Mejor que componentes principales | Puede no converger, sobre todo con $n$ pequeño |
+| **Máxima verosimilitud** | Supone normalidad multivariada; se maximiza numéricamente | No depende de la escala; permite probar el número de factores | Sesgo si no hay normalidad |
+| **Mínimo residuo** (`minres`, Act. 1.8) | Minimiza los residuos $R-LL^T-\Psi$ | Estable; default de `psych` | No da la prueba $\chi^2$ formal de ML |
+
+- **Prueba de ML.** $H_0$: $\Sigma=LL^T+\Psi$ con $m$ factores. $\left[n-1-\frac{2p+4m+5}{6}\right]\ln\dfrac{|\hat L\hat L^T+\hat\Psi|}{|S|}\sim\chi^2_{[(p-m)^2-p-m]/2}$. Si **no** se rechaza, $m$ factores bastan.
+- Proporción de varianza del factor $j$: $\sum_i l_{ij}^2/tr(S)$, que con $R$ es $\sum_i l_{ij}^2/p$.
+- Matriz de residuos $S-(\hat L\hat L^T+\hat\Psi)$: cercana a cero indica buen ajuste. ML suele reproducir mejor la matriz de correlaciones.
+
+**Número de factores.**
+
+- Kaiser: $\lambda>1$ (cada factor explica al menos la varianza de una variable). Con pocas variables puede detectar menos factores de los que hay y con muchas, más.
+- Porcentaje de varianza acumulada suficiente y codo del scree.
+- Análisis paralelo: se retienen los factores cuyos $\lambda$ reales superan a los de datos aleatorios.
+- Ninguna comunalidad debe quedar debajo de 0.5.
+
+**Rotación.** Redistribuye la varianza entre los factores para que las cargas grandes crezcan y las pequeñas se achiquen. Con rotaciones ortogonales no cambian las comunalidades ni la varianza total.
+
+- **Varimax:** maximiza la varianza de las cargas al cuadrado en cada factor. Es la más usada y facilita interpretar los factores con las variables.
+- **Quartimax:** minimiza el número de factores necesarios para explicar cada variable; tiende a formar un factor general.
+- **Equimax:** intermedio entre las dos.
+- **Oblicuas** (oblimin, promax): factores correlacionados, útiles cuando es difícil separar las variables en factores.
+- Una carga mayor a 0.3 se considera influyente.
+
+**Puntuaciones factoriales.** $\hat F_j=c_{1j}x_1+\dots+c_{pj}x_p$, con $x$ estandarizada y coeficientes $c_{ij}$ (carga entre la varianza del factor). Sirven para ubicar y agrupar a los individuos (por ejemplo, luego con conglomerados).
+
+**ACP vs AF.**
+
+| | ACP | AF |
+|:------------|:-------------------------------|:-------------------------------|
+| Objetivo | Reducir dimensión con combinaciones de las variables | Encontrar factores latentes que causan las correlaciones |
+| Varianza | Total | Común (comunalidad) |
+| Modelo | $Y=Q^TX$, $\Sigma=Q\Lambda Q^T$ | $X-\mu=LF+\varepsilon$, $\Sigma=LL^T+\Psi$ |
+| Pesos | Coeficientes de cada variable en el componente | Cargas de cada factor en la variable |
+| Supuestos | Ninguno distribucional; solución única | Correlación entre variables; ML supone normalidad; depende del método y la rotación |
+
+```{r}
+library(psych); library(GPArotation)
+Corr <- corr.test(M, adjust = "none")
+corr.p(Corr$r, n = Corr$n, adjust = "none")       # valor p de cada correlación
+ggcorrplot::ggcorrplot(Corr$r, type = "lower", lab = TRUE)
+partial.r(M)                                       # correlaciones parciales
+b <- performance::check_sphericity_bartlett(M)     # Bartlett
+b$chisq; b$p; b$dof
+K <- KMO(Corr$r); K$MSA; K$MSAi                    # KMO global e individual
+scree(M)                                           # scree de PC y FA
+fa.parallel(M, fm = "ml", fa = "fa")               # análisis paralelo
+f1 <- fa(M, nfactors = 2, rotate = "none", fm = "ml")   # fm = "minres", "pa"
+print(f1, cut = 0.3)                               # muestra solo cargas > 0.3
+f1$communality; f1$uniquenesses; f1$loadings
+fV <- fa(M, nfactors = 2, rotate = "varimax", fm = "ml") # "quartimax", "oblimin"
+fa.diagram(fV); biplot.psych(fV); fV$scores
+fa(Corr$r, nfactors = 2, n.obs = nrow(M), fm = "ml")     # desde la matriz R
+principal(M, nfactors = 2, rotate = "varimax")     # método de componentes principales
+```
+
+---
+
+## 1.9 Conglomerados jerárquicos
+
+**Qué es.** Técnica de aprendizaje no supervisado que busca grupos naturales con base en la similaridad o disimilaridad. Se busca minimizar la variabilidad dentro de los grupos y maximizar la variabilidad entre grupos. Puede agrupar individuos o variables (para variables, si se cumplen los supuestos, es mejor el AF).
+
+**Fases.** Elegir la medida de asociación $\to$ elegir el método de aglomeración $\to$ decidir el número de grupos $\to$ interpretar en contexto $\to$ validar con otro método (discriminante, logística, ANOVA, AF confirmatorio).
+
+**Medidas entre individuos.**
+
+- Euclidiana; estandarizada $\sqrt{(x-y)^TD^{-1}(x-y)}$ con $D$ la diagonal de varianzas; Mahalanobis $\sqrt{(x-y)^TS^{-1}(x-y)}$. Usar Mahalanobis equivale a usar la euclidiana sobre los componentes principales. Las dos últimas necesitan medias y varianzas, difíciles de calcular cuando todavía no hay grupos.
+- Minkowski: $\left(\sum|x_i-y_i|^m\right)^{1/m}$; con $m=1$ es Manhattan y con $m=2$, euclidiana.
+- Canberra: $\sum\frac{|x_i-y_i|}{x_i+y_i}$, y Czekanowski: $1-\frac{2\sum\min(x_i,y_i)}{\sum(x_i+y_i)}$, para variables no negativas.
+- Entre variables (similaridad): coseno del ángulo, correlación, coeficientes para dicotómicas.
+- Si las escalas son muy distintas, se estandarizan los datos.
+
+**Algoritmo aglomerativo (bottom-up).**
+
+1. Se empieza con $N$ grupos de un elemento y la matriz de distancias $D$, simétrica y con ceros en la diagonal.
+2. Se busca el par de grupos más cercano, $U$ y $V$.
+3. Se forma $(UV)$: se borran los renglones y columnas de $U$ y $V$ y se agregan las distancias de $(UV)$ a los demás grupos.
+4. Se repiten los pasos 2 y 3, $N-1$ veces.
+
+- El divisivo (top-down) hace lo contrario: parte del grupo completo y separa a los más distintos.
+- El resultado son particiones anidadas, que se resumen en un dendrograma; el número de grupos se decide después.
+- Con similaridades (por ejemplo, correlaciones) se une el par de **mayor** similitud; en vecino más lejano se toma la similitud mínima.
+
+**Enlace (linkage).** Distancia entre los grupos $A$ y $B$:
+
+| Método | $d(A,B)$ | Efecto |
+|:-------------------|:------------------------------|:----------------------------------------|
+| **Single** (vecino más cercano) | $\min d(a,b)$ | Grupos alargados ("salchicha") y efecto cadena; sensible a atípicos |
+| **Complete** (vecino más lejano) | $\max d(a,b)$ | Grupos más esféricos, sin efecto línea; sensible a atípicos |
+| **Average** | $\frac{1}{n_An_B}\sum_a\sum_b d(a,b)$ | Más robusto; grupos con varianzas pequeñas y parecidas |
+| **Centroide** | $d(\bar x_A,\bar x_B)$ | Reduce la influencia de atípicos; puede haber inversiones |
+| **Ward** | $\frac{n_An_B}{n_A+n_B}\lVert\bar x_A-\bar x_B\rVert^2$ | Une el par que menos aumenta la $SCE$ intra-grupo; grupos compactos, esféricos y de tamaño parecido (como k-medias) |
+
+- **Mediana:** como el centroide, pero sin ponderar por el número de elementos de cada grupo.
+- **Lance-Williams:** $d(k,i\cup j)=\alpha_id_{ki}+\alpha_jd_{kj}+\beta d_{ij}+\gamma|d_{ki}-d_{kj}|$ actualiza las distancias sin recalcular todo. Single: $\alpha=\frac12$, $\beta=0$, $\gamma=-\frac12$; complete: igual pero $\gamma=+\frac12$.
+- **Monotonicidad:** las alturas de fusión nunca bajan, así que las alturas del dendrograma forman una ultramétrica: $d(x,z)\le\max\{d(x,y),d(y,z)\}$. Hay una **inversión** cuando un elemento se une a un grupo a menor distancia que una fusión anterior.
+
+**Número de grupos.** Queda a juicio del investigador: se corta donde está el salto más grande del dendrograma. Para ser más analítico, se grafican las alturas de fusión o la $SCE$ y se busca el codo (también GAP y silueta). Conviene probar varias distancias y enlaces.
+
+```{r}
+d <- dist(X, method = "euclidean")    # "manhattan", "minkowski", "canberra"
+d <- as.dist(M)                        # si ya se tiene la matriz de distancias
+J <- hclust(d, method = "ward.D2")     # "single", "complete", "average", "centroid", "median"
+plot(J, hang = -1); rect.hclust(J, k = 3, border = "red")
+rev(J$height)[1:10]                    # alturas de las últimas fusiones
+plot(rev(J$height)[1:10], type = "b")  # buscar el salto
+g <- cutree(J, k = 3)
+table(real, g)                         # si se conoce la clase real
+aggregate(X, by = list(grupo = g), FUN = mean)   # perfil de cada grupo
+library(factoextra)
+fviz_nbclust(X, FUNcluster = hcut, method = "wss")  # "silhouette", "gap_stat"
+```
+
+---
+
+## 1.10 Conglomerados no jerárquicos
+
+**Idea.** Se fija $k$ y se busca una partición (no anidada) que optimice un criterio global, por ejemplo minimizar la suma de cuadrados intra-grupo. Parte de las puntuaciones de los datos, no de la matriz de distancias. Solo agrupa individuos, escala a muchos datos y se puede aplicar sobre puntuaciones factoriales.
+
+**k-medias.** Se eligen $k$ centroides iniciales (semillas), se asigna cada punto al centroide más cercano, se recalculan los centroides y se repite hasta que ningún individuo cambie de grupo. Supone grupos aproximadamente esféricos.
+
+- Variantes: umbral secuencial (un centroide a la vez), umbral paralelo (todos a la vez) y división óptima (se reasignan individuos para optimizar el criterio).
+- Semillas iniciales: aleatoria simple; aleatoria múltiple (se queda la de menor suma de cuadrados intra-grupo); máximas distancias; **k-means++** (cada nuevo centro con probabilidad proporcional a $d^2$ al centro más cercano); centroides de un jerárquico (por ejemplo, Ward) cortado en $k$; métodos heurísticos o de densidad.
+- El resultado depende de la inicialización y puede caer en mínimos locales: se fija la semilla, se usa k-means++ o se corre varias veces.
+
+**k-medoides (PAM).** El medoide es el punto **real** del grupo con la menor disimilaridad media al resto. Se asigna cada observación al medoide más cercano y se prueba cambiar el medoide por otro punto del grupo; si baja la suma de distancias, se cambia. Se repite hasta que no haya mejora.
+
+- Ventajas: más robusto a atípicos (no calcula medias), admite cualquier disimilaridad (Manhattan, Gower) y los representantes son objetos reales. Es más reproducible que k-medias.
+- Desventaja: más pesado con bases grandes (para eso está CLARA).
+
+**Elegir $k$.** Codo (suma de cuadrados intra-grupo), silueta, GAP, BIC/AIC (mezclas gaussianas con EM, que dan pertenencias probabilísticas) y estabilidad por remuestreo. Se itera: estimar $k$, ajustar, validar y refinar.
+
+**Cuidados.** Estandarizar; revisar los códigos de faltantes (en la Act. 1.10, los $-99$ formaban un grupo propio y `anyNA()` daba `FALSE`); interpretar los centroides en las unidades originales. `fviz_cluster()` proyecta los grupos sobre las dos primeras componentes principales.
+
+**Comparaciones.**
+
+- **Con discriminante:** el discriminante parte de grupos conocidos (variable dependiente categórica, relación de dependencia); los conglomerados los descubren (interdependencia).
+- **Con AF:** el AF reduce variables usando correlaciones; los conglomerados reducen sujetos usando distancias, y son menos restrictivos (no piden linealidad y admiten categóricas).
+
+```{r}
+Z <- scale(df)                                 # estandarizar
+colSums(df == -99)                             # revisar códigos de faltantes
+set.seed(123)
+km <- kmeans(Z, centers = 3, nstart = 25)      # nstart: varias semillas
+km$cluster; km$centers; km$size; km$tot.withinss
+aggregate(df, by = list(cluster = km$cluster), FUN = mean)  # en unidades originales
+library(cluster); library(factoextra)
+fviz_nbclust(Z, kmeans, method = "wss")        # "silhouette", "gap_stat"
+fviz_cluster(km, data = Z, ellipse.type = "convex",   # "confidence", "norm"
+             show.clust.cent = TRUE, geom = "point")
+pm <- pam(Z, k = 3, metric = "manhattan"); pm$medoids; pm$clustering
+clara(Z, k = 3)                                # PAM para bases grandes
+fviz_nbclust(Z, pam, method = "wss")
+```
+
+# 2. Dependencia
+
+---
+
+## 2.1 Regresión lineal simple
+
+Se busca la recta $\hat y=\hat\beta_0+\hat\beta_1x$ que minimiza $SSE=\sum(y_i-\hat y_i)^2$ = máxima verosimilitud.
+
+**Modelo.** $Y_0=b_0+b_1X_0+\varepsilon_0$, con $\varepsilon_0\sim N(0,\sigma^2)$.
+
+Con la matriz de diseño $\Phi=[1 \; X]$:
+
+- $D^2=(\Phi^T\Phi)^{-1}$ (covarianzas de los estimadores, salvo el factor $\sigma^2$).
+- $A=D^2\Phi^T$ (matriz de estimadores) y $H=\Phi A$ (matriz sombrero).
+- $\hat\beta=Ay$ y su versión de estimador aleatorio de mínimos cuadrados $\hat B=AY\sim N(b,\sigma^2D^2)$, así que es insesgado.
+- $\hat y=Hy$ y su versión de estimador aleatorio de la proyección sobre la recta ajustada $\hat Y=HY$.
+- $d_0^2=D^2_{11}=\frac1n+\frac{\bar x^2}{S_{xx}}$, $d_1^2=D^2_{22}=\frac{1}{S_{xx}}$, con $S_{xx}=\sum(x_i-\bar x)^2$.
+
+Usando la variable aleatoria $\hat S^2=\frac{1}{n-2}\sum(Y_i-\hat Y_i)^2$, cumple $\frac{(n-2)\hat S^2}{\sigma^2}\sim\chi^2_{n-2}$ y es independiente de $\hat B$. Entonces $T_i=\dfrac{\hat B_i-b_i}{\hat S\,d_i}\sim t_{n-2}$. Esto permite construir los intervalos de confianza $\hat\beta_i\pm t_{\alpha/2,\,n-2}\,\hat s\,d_i$. Si el IC contiene al 0, el parámetro no es significativo posiblemente.
+
+**Bandas en $x_0$.** Con $\Phi_0=[1\;\;x_0]$ y $\hat y_0=\hat\beta_0+\hat\beta_1x_0$:
+
+- **Confianza** (para $E[Y_0]$): $d_c^2=\Phi_0D^2\Phi_0^T=\frac1n+\frac{(x_0-\bar x)^2}{S_{xx}}$, y el intervalo es $\hat y_0\pm t_{\alpha/2,n-2}\,\hat s\,d_c$.
+- **Predicción** (para una $Y_0$ nueva): $d_p^2=1+d_c^2$ (porque se suma el ruido $\varepsilon_0$), y el intervalo es $\hat y_0\pm t_{\alpha/2,n-2}\,\hat s\,d_p$.
+
+```{r}
+Phi <- cbind(1, x)          # matriz de diseño
+D2  <- solve(t(Phi) %*% Phi)
+A   <- D2 %*% t(Phi);  H <- Phi %*% A
+beta_hat <- A %*% y;   y_hat <- H %*% y
+SSE <- sum((y - y_hat)^2)
+s_hat <- sqrt(SSE / (n - 2))
+d <- sqrt(diag(D2))         # d_0, d_1
+tc <- qt(1 - alpha/2, df = n - 2)
+cbind(beta_hat - tc*s_hat*d, beta_hat + tc*s_hat*d)
+# Bandas sobre una malla x0
+x0 <- seq(min(x), max(x), length.out = 200)
+Phi0 <- cbind(1, x0); y0 <- Phi0 %*% beta_hat
+dc <- sqrt(diag(Phi0 %*% D2 %*% t(Phi0)))
+dp <- sqrt(1 + dc^2)
+conf <- cbind(y0 - tc*s_hat*dc, y0 + tc*s_hat*dc)
+pred <- cbind(y0 - tc*s_hat*dp, y0 + tc*s_hat*dp)
+```
+
+```{r}
+model <- lm(y ~ x)
+summary(model); confint(model, level = 0.95)
+coef(model); fitted(model); deviance(model) # SSE
+nuevo <- data.frame(x = x0)
+predict(model, nuevo, interval = "confidence")
+predict(model, nuevo, interval = "prediction")
+plot(x, y); abline(model, col = "red")
+```
+
+---
+
+## 2.2 Regresión Lineal Múltiple
+
+**Modelo.** $Y_0=b_0+b_1X_{01}+\dots+b_pX_{0p}+\varepsilon_0$; en forma matricial $Y=\Phi b+\varepsilon$ con $\varepsilon\sim N(0,\sigma^2I_n)$, donde $\Phi = [1 X]_{(n\times (p+1))}$.
+
+Se usan las mismas $D^2,A,H$ que en la simple: $\hat\beta=Ay$, $\hat y=Hy$ y $sse=\|(I-H)y\|^2$.
+
+- $\hat\sigma^2=\dfrac{sse}{n-p-1}$ (insesgado).
+- IC de cada coeficiente: $\hat\beta_j\pm t_{1-\alpha/2,\,n-p-1}\sqrt{\hat\sigma^2d^2_{jj}}$, con $d^2_{jj}$ el elemento $(j,j)$ de $D^2$.
+**Bandas.** Con $\varphi_0=(1,x_{01},\dots,x_{0p})$ y $\hat y_0=\varphi_0\hat\beta$:
+- Confianza: $\hat y_0\pm t_{1-\alpha/2,n-p-1}\sqrt{\hat\sigma^2\,\varphi_0D^2\varphi_0^T}$.
+- Predicción: $\hat y_0\pm t_{1-\alpha/2,n-p-1}\sqrt{\hat\sigma^2(1+\varphi_0D^2\varphi_0^T)}$.
+
+**Máxima verosimilitud.**
+
+$L=\prod\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(y_i-(b_0+b_1x_{i1}+\dots+b_px_{ip}))^2}{2\sigma^2}\right)$ y $\ell=\log L=-\frac n2\log(2\pi\sigma^2)-\frac{1}{2\sigma^2}\sum(\cdots)^2$. Entonces, maximizar $\ell$ en $b$ equivale a minimizar $SSE$, así que $b_{MLE}=\hat\beta$.
+- $\sigma^2_{MLE}=\frac{sse}{n}$, que es sesgado; $\hat\sigma^2$ divide entre $n-p-1$.
+- Log-verosimilitud máxima: $\ell_{max}=-\frac n2\log(2\pi)-\frac n2\log\frac{sse}{n}-\frac n2$.
+- MLE coincide con mínimos cuadrados solo porque los errores son normales.
+
+**Sumas de cuadrados.** $SST=\sum(y_i-\bar y)^2=SSR+SSE$, donde:
+
+- $SSE=\sum(y_i-\hat y_i)^2$ es la variabilidad no explicada.
+- $SSR=\sum(\hat y_i-\bar y)^2$ es la variabilidad explicada.
+
+**Significancia global (prueba F).**
+
+- $H_0:b_1=\dots=b_p=0$; $H_1$: al menos un $b_j\neq0$.
+- $\frac{SSE}{\sigma^2}\sim\chi^2_{n-p-1}$ y, bajo $H_0$, $\frac{SSR}{\sigma^2}\sim\chi^2_p$, independientes. Entonces:
+$$F=\frac{SSR/p}{SSE/(n-p-1)}\sim F_{p,\,n-p-1}$$
+- Se usa la cola derecha: $p_F=P(F\ge f)$. Si $p_F<\alpha$, al menos un predictor es significativo. Una $F$ grande significa que el modelo explica mucho más de lo que deja sin explicar.
+
+**Significancia individual.** $t_j=\hat\beta_j/(\hat\sigma d_{jj})\sim t_{n-p-1}$ con $H_0:b_j=0$. Son las columnas `t value` y `Pr(>|t|)` de `summary()`.
+
+**Bondad de ajuste.**
+
+- $R^2=1-\frac{SSE}{SST}=\frac{SSR}{SST}\in[0,1]$: proporción de la variabilidad explicada. Siempre sube al agregar variables.
+- $R^2_{adj}=1-\frac{n-1}{n-p-1}\frac{SSE}{SST}$: penaliza las variables inútiles. Es la que se usa para comparar modelos con distinta $p$.
+- $SEE=\sqrt{SSE/(n-p-1)}=\hat\sigma$: el "Residual standard error" de `summary()`.
+
+**Modelos anidados (F parcial).**
+
+- El modelo reducido quita $q$ variables del completo. $H_0$: esos $q$ coeficientes valen 0, es decir, el reducido basta.
+- $F=\dfrac{(SSE_r-SSE_c)/q}{SSE_c/(n-p-1)}$, con $p$ las variables del modelo completo. En R: `anova(reducido, completo)`.
+- Si $p>\alpha$, se queda el reducido, que es más económico.
+
+```{r}
+model <- lm(y ~ x1 + x2 + x3 + x4, data = datos)
+summary(model)     # coef, t, p, R2, R2adj, F, sigma
+confint(model)
+model2 <- lm(y ~ x1 + x2 + x4, data = datos)
+anova(model2, model)                 # F parcial
+logLik(model); AIC(model); BIC(model)
+pairs(datos); round(cor(datos), 3)   # exploratorio
+```
+
+---
+
+## 2.3 Adecuación del Modelo + Supuestos
+
+$R^2$ y $F$ no prueban que el modelo sea adecuado. Hay que revisar cada supuesto con $\alpha$ dada; en todas las pruebas, $H_0$ es que el supuesto se cumple.
+
+| Supuesto | Gráfica (qué se busca) | Prueba y $H_0$ | Si falla |
+|:---------------|:--------------------------|:--------------------------|:--------------------|
+| **Linealidad** | Residuos vs ajustados (y vs cada $x_j$): nube aleatoria alrededor de 0, sin curva | RESET de Ramsey. $H_0$: modelo bien especificado (no faltan términos no lineales) | Términos polinomiales (`poly(x, 2)`), interacciones o transformaciones |
+| **Media cero de los errores** | El modelo no predice sistemáticamente de más ni de menos | Prueba $t$. $H_0$: la media de los errores es 0 | Revisar la especificación del modelo |
+| **Independencia** | Residuos en orden de observación, sin patrón | Durbin-Watson y Breusch-Godfrey (órdenes superiores). $H_0$: errores no autocorrelacionados | Modelo con errores autocorrelacionados (ARIMA) |
+| **Homocedasticidad** | Scale-Location: línea plana, sin forma de embudo | Breusch-Pagan, Goldfeld-Quandt o White. $H_0$: varianza constante | $\log(y)$ o regresión robusta `MASS::rlm()` |
+| **Normalidad de los errores** | QQ-plot de los residuos: puntos sobre la recta | Shapiro-Wilk y K-S (con la media y la sd de los residuos). $H_0$: errores normales | Transformar $y$ o usar `rlm()` |
+| **No multicolinealidad** | Matriz de correlación entre predictoras | $VIF_j=\frac{1}{1-R_j^2}$; $VIF>10$ es preocupante (también número de condición y valores propios) | Quitar una variable correlacionada, PCA (`prcomp`) o Ridge/Lasso |
+
+**Durbin-Watson:** $DW\approx2$ indica independencia, $<2$ autocorrelación positiva y $>2$ negativa. 
+
+```{r}
+library(lmtest); library(car)
+e <- resid(model)
+plot(fitted(model), e); abline(h = 0, col = "red")
+resettest(model)                # linealidad
+t.test(e, mu = 0)               # media cero
+dwtest(model); bgtest(model)    # independencia
+plot(model, which = 3)          # Scale-Location
+bptest(model); gqtest(model)    # homocedasticidad
+qqnorm(e); qqline(e)
+shapiro.test(e)                 # normalidad
+ks.test(e, "pnorm", mean = mean(e), sd = sd(e))
+vif(model)                      # > 10 problema
+par(mfrow = c(2, 2)); plot(model) # 4 gráficas clásicas
+# Remedios
+lm(y ~ poly(x, 2)); lm(log(y) ~ x); MASS::rlm(y ~ x) # regresor lineal robusto
+forecast::auto.arima(y, xreg = x)
+prcomp(cbind(x1, x2), scale. = TRUE)
+```
+
+### 2.3.1 Atípicos e influyentes
+
+| Medida | Detecta | Fórmula / idea | Corte |
+|:---------------|:---------------|:-------------------------------|:--------------------|
+| **Residuo estandarizado** | Atípico en $y$ | $r_i=\dfrac{e_i}{\hat\sigma\sqrt{1-h_{ii}}}$ | $\lvert r_i\rvert>2$ posible atípico; $\lvert r_i\rvert>3$ atípico fuerte |
+| **Residuo studentizado** | Atípico en $y$ | Igual, pero con $\hat\sigma_{(i)}$ calculada sin la observación $i$, para que el atípico no infle su propia $\sigma$ | $\lvert t_i\rvert>3$ (con corrección de Bonferroni) |
+| **Leverage (palanca)** | Punto alejado en el espacio de las $x$ | $h_{ii}=\text{diag}(H)$ | $h_{ii}>\frac{2(p+1)}{n}$ ($p$ = número de variables; o $2k/n$ con $k$ parámetros) |
+| **Distancia de Cook** | Punto influyente (cambia los $\hat\beta$ al quitarlo) | Combina el residuo y el leverage | $D_i>4/n$ alerta; $D_i>1$ influencia fuerte |
+
+- **Gráficas:**
+  - `influencePlot()`: leverage en el eje X, studentizado en el eje Y y tamaño del círculo según Cook.
+  - `avPlots()`: variable agregada, la relación $y\sim x_j$ quitando el efecto de las demás.
+- **Qué hacer:**
+  - Reajustar sin los puntos y comparar coeficientes, $R^2_{adj}$, $\hat\sigma$ y los supuestos.
+  - Si no son errores de medición, normalmente se conservan.
+
+```{r}
+r  <- rstandard(model); which(abs(r) > 2)
+rs <- rstudent(model);  which(abs(rs) > 3)
+car::outlierTest(model)
+k  <- length(coef(model))           # p + 1
+h  <- hatvalues(model); which(h > 2*k/n)
+cd <- cooks.distance(model)
+which(cd > 4/n); which(cd > 1)
+plot(cd, type = "h"); abline(h = 4/n, col = "red")
+car::influencePlot(model); car::avPlots(model)
+model_sin <- lm(y ~ x1 + x2 + x4, data = datos[-c(15, 17), ])
+```
+
+## 2.3.2 Selección de variables
+
+$AIC=2k-2\ln L$ y $BIC=k\ln n-2\ln L$, con $k$ = número de parámetros y $L$ = verosimilitud máxima. Gana el **menor**. BIC penaliza más los parámetros, así que tiende a elegir modelos más pequeños.
+
+Estrategias de búsqueda:
+- **Forward:** empieza en el modelo nulo y agrega la variable que más baja el criterio.
+- **Backward:** empieza en el modelo completo y quita variables.
+- **Both:** en cada paso puede agregar o quitar.
+
+Selección manual implicar quitar la variable no significativa con el mayor $p$-valor y confirmar con `anova()` y $R^2_{adj}$. Si los p-valores, `anova()`, AIC y BIC coinciden, la selección es confiable.
+
+```{r}
+nulo <- lm(y ~ 1, data = datos)
+completo <- lm(y ~ ., data = datos)
+step(nulo, scope = list(lower = nulo, upper = completo),
+     direction = "forward")             # AIC
+step(completo, direction = "backward")
+step(completo, direction = "both", trace = 1)
+step(completo, direction = "both",
+     k = log(nrow(datos)))              # BIC
+```
+
+---
+
+## 2.4 Análisis discriminante lineal, LDA
+
+El supuesto central es que para cada grupo, $X\mid(G=i)\sim N_p(\mu_i,\Sigma)$, con la misma $\Sigma$ (**homocedasticidad**).
+
+- **Teorema de Bayes para clasificación:** la tasa de error mínima la da $\hat g(x)=\arg\max_i P(G=i\mid X=x)$.
+
+La **función discriminante lineal** es:
+$$\delta_i(x)=\mu_i^T\Sigma^{-1}x-\tfrac12\mu_i^T\Sigma^{-1}\mu_i+\log\pi_i \quad\quad \hat g(x)=\arg\max_i\delta_i(x)$$
+
+**Variables canónicas (reducción de dimensión).**
+
+- Media total: $\mu=E[X]=\sum_i\pi_i\mu_i$.
+- Matrices de dispersión:
+  - Total: $S_T=E[(X-\mu)(X-\mu)^T]=Var[X]$.
+  - Dentro de los grupos: $S_W=E_G[Var_X(X\mid G)]=\sum_i\pi_i\Sigma=\Sigma$.
+  - Entre los grupos: $S_B=Var_G(E_X[X\mid G])=\sum_i\pi_i(\mu_i-\mu)(\mu_i-\mu)^T$.
+- Descomposición de la varianza: $S_T=S_W+S_B$.
+- Para una combinación lineal $Y=aX$: la varianza total es $Var[Y]=aS_Ta^T$, la varianza dentro de los grupos es $aS_Wa^T=a\Sigma a^T$, y la varianza entre los grupos es $aS_Ba^T$.
+
+Se busca maximizar la varianza entre los grupos relativa a la varianza dentro de ellos. Eso es el **cociente de Rayleigh** $J(a)=\dfrac{aS_Ba^T}{aS_Wa^T}$.
+
+**Criterio de Fisher** es la regla para construir las variables canónicas. Busca las direcciones en las que los grupos quedan lo más separados posible entre sí. Hay a lo sumo $r=\min(p,K-1)$ variables canónicas. 
+
+### 2.4.1 Ajuste
+
+- $\hat\mu_k=\frac{1}{n_k}\sum_{g_i=k}x_i$ y $\hat\pi_k=\frac{n_k}{n}$ (o los priors poblacionales, si se conocen).
+- Estimación de Fisher (FE), insesgada: $\hat\Sigma_{FE}=\frac{1}{n-K}\sum_k\sum_{g_i=k}(x_i-\hat\mu_k)(x_i-\hat\mu_k)^T$.
+- Estimación MLE: divide entre $n$ y es sesgada. Se cumple $\hat\Sigma_{FE}=\frac{n}{n-K}\hat\Sigma_{MLE}$.
+- FE le da más peso a los priors y MLE más peso a las medias. Conviene:
+  - **FE:** muestra muy pequeña, priors desbalanceados o confianza alta en los priors.
+  - **MLE:** clases balanceadas o bien separadas, o alta dimensionalidad.
+  - Con muestras muy grandes, ambas dan lo mismo.
+
+```{r}
+library(MASS)
+fit <- lda(grupo ~ ., data = train, prior = c(1,1,1)/3)
+fit$means; fit$scaling                  # coef. de LD1, LD2
+fit$svd^2 / sum(fit$svd^2)              # proporción de traza
+pr <- predict(fit, newdata = test)
+pr$class; pr$posterior; pr$x            # clase, posteriors, scores
+qda(grupo ~ ., data = train)            # alternativa
+plot(fit)                               # datos en LD1-LD2
+```
+
+```{r}
+# delta_i(x) a mano con Sigma combinada (FE)
+X <- as.matrix(train[, vars]); K <- 3
+mu <- fit$means                       # K x p
+Sigma <- cov(X - mu[as.character(train$grupo), ]) *
+         (nrow(X) - 1) / (nrow(X) - K)
+Si <- solve(Sigma)
+coef_delta  <- Si %*% t(mu)           # una columna por clase
+const_delta <- -0.5 * diag(mu %*% Si %*% t(mu)) + log(priors)
+```
+
+### 2.4.2 Adecuación del Modelo LDA
+
+Supuestos (se verifican con los datos de entrenamiento).
+
+- Normalidad multivariada **dentro de cada grupo**: Henze-Zirkler, Mardia o Royston (paquete `MVN`). $H_0$: el vector de predictoras es normal multivariado.
+- Igualdad de covarianzas: prueba M de Box (`biotools::boxM`). $H_0$: $\Sigma_1=\dots=\Sigma_K$.
+- La independencia depende del muestreo y no se puede probar con los datos.
+- Si fallan los supuestos: transformar las variables (por ejemplo, con $\log$), usar QDA (una $\Sigma$ por clase), $k$-NN o árboles. LDA es bastante robusto si los grupos son de tamaño parecido.
+
+```{r}
+# Supuestos por grupo
+library(tidyverse)
+train |> group_split(grupo) |>
+  map_dfr(\(d) MVN::mvn(d |> dplyr::select(-grupo),
+            mvn_test = "hz", tidy = TRUE)$multivariate_normality)
+biotools::boxM(train |> dplyr::select(-grupo), train$grupo)
+```
+
+**Desempeño.**
+
+- Partición entrenamiento/prueba estratificada y validación cruzada de 10 particiones (10-fold).
+- Métricas:
+  - Exactitud y error $=1-$exactitud. La referencia es el azar, $1/K$ con clases balanceadas.
+  - $\kappa$ de Cohen y exactitud balanceada, útiles si los priors son desiguales.
+  - Matriz de confusión, que muestra qué clases se confunden.
+  - Precisión por clase, `diag/rowSums` con las predicciones en las filas.
+
+```{r}
+tab <- table(Real = test$grupo, Pred = pr$class)
+sum(diag(tab)) / sum(tab)               # exactitud
+diag(tab) / colSums(tab)                # precisión por clase
+lda(grupo ~ ., data = datos, CV = TRUE) # leave-one-out
+```
+
+```{r}
+# Flujo tidymodels (notas 8)
+library(tidymodels); library(discrim)
+set.seed(123)
+sp <- initial_split(datos, prop = 0.8, strata = grupo)
+train <- training(sp); test <- testing(sp)
+lda_spec <- discrim_linear() |>
+  set_engine("MASS", prior = unname(priors))
+wf <- workflow() |> add_model(lda_spec) |>
+  add_formula(grupo ~ .)
+folds <- vfold_cv(train, v = 10, strata = grupo)
+res <- fit_resamples(wf, folds,
+         metrics = metric_set(accuracy, kap),
+         control = control_resamples(save_pred = TRUE))
+collect_metrics(res)
+final <- fit(wf, data = train)
+extract_fit_engine(final)$scaling
+pred <- predict(final, test, type = "class") |>
+  bind_cols(predict(final, test, type = "prob"),
+            test |> dplyr::select(grupo))
+metric_set(accuracy, kap, bal_accuracy)(pred,
+           truth = grupo, estimate = .pred_class)
+cm <- conf_mat(pred, truth = grupo, estimate = .pred_class)
+autoplot(cm, type = "heatmap")
+```
+
+### 2.4.3 Selección de variables en LDA
+
+- **ANOVA de una vía por variable** (es un filtro, no una MANOVA). Para cada $X_j$, $H_0:\mu_{1j}=\dots=\mu_{Kj}$. Si $p\le\alpha$, la variable distingue grupos y se conserva; si no, se elimina.
+  - En `tidymodels`: `step_predictor_retain()` del paquete `important`. El *score* es $-\log_{10}(p)$, así que `aov_pval >= -log10(0.05)` equivale a $p\le0.05$.
+  - Como la selección va dentro de la receta, se vuelve a estimar en cada partición de la validación cruzada.
+- **Paso a paso con `klaR::stepclass()`.**
+  - Agrega o quita variables (forward, backward o both) minimizando el error de clasificación estimado por validación cruzada.
+  - Requiere un `data.frame`, no un tibble.
+  - Después se ajusta `MASS::lda()` con la fórmula final y se revisan los supuestos solo con las variables elegidas.
+
+```{r}
+# ANOVA por variable
+pvals <- sapply(vars, function(v)
+  summary(aov(train[[v]] ~ train$grupo))[[1]][["Pr(>F)"]][1])
+names(pvals[pvals <= 0.05])           # variables a conservar
+# Dentro de una receta
+library(important)
+rec <- recipe(grupo ~ ., data = train) |>
+  step_predictor_retain(all_predictors(),
+                        score = aov_pval >= -log10(0.05))
+tidy(prep(rec), number = 1)           # columna removed
+wf <- workflow() |> add_recipe(rec) |> add_model(lda_spec)
+# Paso a paso con klaR
+st <- klaR::stepclass(grupo ~ ., data = as.data.frame(train),
+                      method = "lda", direction = "both")
+fit <- MASS::lda(st$formula, data = train)
+```
+
+## Regresión logística
+
+**Función logística:** $p=h(z)=\dfrac{1}{1+e^{-z}}$, que manda $\mathbb R$ a $(0,1)$. Su inversa es la **logit**: $z=\log\dfrac{p}{1-p}$.
+
+**Modelo.** $Y_0\mid(X_0=x_0)\sim\text{Bernoulli}(p)$ con $p=P(Y_0=1\mid x_0)$ y
+$$\log\frac{p}{1-p}=b_0+b_1x_{01}+\dots+b_px_{0p}$$
+Despejando, $p=\dfrac{1}{1+e^{-(b_0+b_1x_{01}+\dots+b_px_{0p})}}$.
+
+**Momio (odds).** $\frac{p}{1-p}=e^{b_0+\dots+b_px_{0p}}$.
+
+- Si $X_j$ aumenta una unidad (con las demás fijas), el momio se multiplica por $e^{b_j}$.
+- $b_j>0$ sube la probabilidad y $b_j<0$ la baja.
+- A diferencia de LDA, no se supone normalidad de $X$.
+
+**Clasificador.** Con un umbral $\tau\in(0,1)$, se asigna al grupo 1 si $\hat p\ge\tau$; lo usual es $\tau=0.5$.
+
+- Frontera de decisión: $b_0+b_1x_1+\dots+b_px_p=\log\frac{\tau}{1-\tau}$, que vale $0$ si $\tau=0.5$.
+- Ejemplo: con $b=(0,4,4)$, la frontera es $x_2=-x_1$. Los errores de clasificación decrecen exponencialmente al alejarse de la frontera.
+
+**Ajuste por máxima verosimilitud.**
+
+- $L=\prod p_i^{y_i}(1-p_i)^{1-y_i}$ y $\ell=\sum[y_i\log p_i+(1-y_i)\log(1-p_i)]$.
+- No tiene solución cerrada: se resuelve numéricamente (Newton-Raphson en `glm(family = binomial)`).
+
+**Adecuación.**
+
+- **Razón de verosimilitudes:** $G=-2[\ell(\text{nulo})-\ell(\text{ajustado})]\sim\chi^2_p$, que es igual a la *null deviance* menos la *residual deviance*.
+  - $H_0$: el modelo no mejora al modelo nulo. Si $p<\alpha$, el modelo sí aporta.
+  - En R: `anova(fit, test = "Chisq")`, que es un análisis de devianza (ANODEV), no un ANOVA.
+- **Hosmer-Lemeshow:** $H_0$: el modelo ajusta bien a los datos. Un $p$ grande es bueno. Necesita $y$ en 0/1 numérico.
+- **Residuos:** se grafican $y-\hat p$ contra $\hat p$ o contra cada $x_j$ para buscar patrones.
+- **ROC y AUC:**
+  - La curva ROC grafica la sensibilidad contra $1-$especificidad variando el umbral $\tau$.
+  - $AUC\approx1$ indica muy buen desempeño y $AUC\approx0.5$ es como el azar.
+
+**Métricas** (positivo = grupo 1). $VP$ y $VN$ son verdaderos positivos y negativos; $FP$ y $FN$, falsos.
+
+- Exactitud $=\frac{VP+VN}{VP+VN+FP+FN}$.
+- Sensibilidad (recall) $=\frac{VP}{VP+FN}$: de los positivos reales, cuántos detecta.
+- Especificidad $=\frac{VN}{VN+FP}$: de los negativos reales, cuántos detecta.
+- Precisión $=\frac{VP}{VP+FP}$: de los que predice positivos, cuántos lo son.
+- $VPN=\frac{VN}{VN+FN}$.
+- $F_1=2\frac{\text{Prec}\cdot\text{Sens}}{\text{Prec}+\text{Sens}}=\frac{2VP}{2VP+FP+FN}$.
+
+```{r}
+fit <- glm(y ~ x1 + x2, data = datos, family = binomial)
+summary(fit); exp(coef(fit))          # cambio en el momio
+p_hat <- predict(fit, type = "response")  # probabilidades
+pred <- ifelse(p_hat >= 0.5, 1, 0)
+table(Real = datos$y, Pred = pred)
+anova(fit, test = "Chisq")            # razón de verosimilitudes
+G <- fit$null.deviance - fit$deviance
+1 - pchisq(G, df = fit$df.null - fit$df.residual)
+ResourceSelection::hoslem.test(datos$y, p_hat)  # y en 0/1
+```
+
+```{r}
+# Flujo tidymodels (notas 11)
+library(tidymodels)
+datos <- datos |> mutate(y = factor(y, levels = c("pos", "neg")))
+fit <- logistic_reg() |> set_engine("glm") |>
+  fit(y ~ x1 + x2, data = datos)
+tidy(fit)
+extract_fit_engine(fit) |> anova(test = "Chisq")
+pred <- predict(fit, datos, type = "prob") |>
+  bind_cols(predict(fit, datos, type = "class"),
+            datos |> dplyr::select(y))
+cm <- conf_mat(pred, truth = y, estimate = .pred_class)
+summary(cm, event_level = "first")    # sens, spec, precision...
+roc_curve(pred, truth = y, .pred_pos) |> autoplot()
+roc_auc(pred, truth = y, .pred_pos)
+```
+
+**Ojo con los niveles del factor:**
+
+- `glm()` modela la probabilidad del **segundo** nivel del factor (o de $y=1$).
+- `yardstick` toma por defecto el **primer** nivel como evento positivo. Por eso las notas reordenan los niveles con `levels = c("pos", "neg")`.
+
