@@ -1,0 +1,17 @@
+---
+title: "Tests"
+format: html
+---
+
+```{r}
+datos = cars
+library(moments); library(nortest); library(VGAM)
+x = cars$speed
+
+lp <- seq(-2, 2, 0.001)
+pv <- sapply(lp, \(l) ad.test(yeo.johnson(x, lambda = l))$p.value)
+plot(lp, pv, type = "l", xlab = "Lambda", ylab = "Valor p (Normalidad con AD")
+x_yj <- yeo.johnson(x, lambda = lp[which.max(pv)])
+lp[which.max(pv)]
+```
+
