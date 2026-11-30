@@ -310,33 +310,44 @@ Con escalas distintas, $S$ queda dominada por las variables de mayor varianza. S
 
 ```{r}
 X <- data.matrix(df); n <- nrow(X); p <- ncol(X)
-summary(X); round(diag(cov(X)), 2)                # revisar escalas y varianzas
+summary(X); round(diag(cov(X)), 2)               
+
+# PROCESO MANUALMENTE
 S <- cov(X); R <- cor(X)
 eS <- eigen(S); eR <- eigen(R)
-rownames(eR$vectors) <- colnames(X)               # nombrar cargas por variable
+rownames(eR$vectors) <- colnames(X) # Nombrar cargas por variable
 c(traza_R = sum(diag(R)), suma_lambdas = sum(eR$values))  # tr(R) = p = suma lambdas
-propR <- eR$values / sum(diag(R))                 # proporción
-data.frame(CP = 1:p, Lambda = round(eR$values, 4),
-           Prop = round(propR, 4), Acum = round(cumsum(propR), 4))
-round(eR$vectors[, 1:2], 3)                       # coeficientes de CP1 y CP2
-Z <- scale(X); Y <- Z %*% eR$vectors              # puntuaciones con R (scale usa n-1)
-cp <- princomp(X, cor = TRUE)                     # cor = FALSE usa S; princomp usa n
-summary(cp); cp$loadings; cp$scores; cp$sdev
-round(unclass(cp$loadings)[, 1:2], 4)             # cargas sin ocultar las < 0.1
-X %*% princomp(X)$loadings                        # con S: = scores sin centrar (solo se desplazan)
-plot(cp$scores[, 1:2], pch = 19)                  # buscar atípicos
+propR <- eR$values / sum(diag(R)) # Proporción
+data.frame(CP = 1:p, Lambda = round(eR$values, 4), Prop = round(propR, 4), Acum = round(cumsum(propR), 4))
+round(eR$vectors[, 1:2], 3)  # Coeficientes de CP1 y CP2
+Z <- scale(X); Y <- Z %*% eR$vectors  # Puntuaciones con R (scale usa n-1)
+
+# PROCESO CON PRINCOMP
+cp <- princomp(X, cor = TRUE) # cor = FALSE usa S; princomp usa n
+summary(cp); cp$sdev^2 # Resumen de proporción y lambdas
+cp$loadings; cp$scores # Eigenvectores CP y scores
+round(unclass(cp$loadings)[, 1:2], 4) # Cargas sin ocultar las < 0.1
+X %*% princomp(X)$loadings  # con S: = scores sin centrar (solo se desplazan)
+
+plot(cp$scores[, 1:2], pch = 19) # buscar atípicos
 text(cp$scores[, 1], cp$scores[, 2], 1:n, cex = 0.6, pos = 3); abline(h = 0, v = 0, lty = 2)
-screeplot(cp, type = "lines"); biplot(cp)
-acp <- prcomp(X, scale = TRUE)                    # SVD
-summary(acp); acp$rotation; acp$x
+screeplot(cp, type = "lines") # Plot de lambdas
+biplot(cp) # Plot de comparativa variables contra CP
+
+acp <- prcomp(X, scale = TRUE) # SVD, divide entre n-1; scale = TRUE usa R
+summary(acp); acp$rotation; acp$x # Resumen de proporcion; Cargas; Scores
+
+# PROCESO USANDO FACTOMINER
 library(FactoMineR); library(factoextra)
-cpR <- PCA(X, scale.unit = TRUE, graph = FALSE)   # FALSE usa S
-cpR$eig; cpR$var$cor; cpR$var$contrib
+cpR <- PCA(X, scale.unit = TRUE, graph = FALSE) # scale.unit = TRUE usa R; divide entre n
+cpR$eig; # Lambda y proporción de variación
+cpR$var$cor; # Correlacion entre cada variable original y componente
+cpR$var$contrib # % aporte cada variable a la construcción de cada componente
 fviz_screeplot(cpR, addlabels = TRUE)
 fviz_pca_ind(cpR, col.ind = "blue", addEllipses = TRUE)
 fviz_pca_var(cpR, col.var = "red", repel = TRUE)
-fviz_contrib(cpR, choice = "var", axes = 1)       # línea roja = 100/p %
-dimdesc(cpR, axes = 1:2)                          # variables significativas por dimensión
+fviz_contrib(cpR, choice = "var", axes = 1) # línea roja = 100/p %
+dimdesc(cpR, axes = 1:2)  # variables significativamente correlacionadas por CP, H0: corr=0
 ```
 
 ---
