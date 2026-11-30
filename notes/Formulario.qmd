@@ -352,10 +352,9 @@ dimdesc(cpR, axes = 1:2)  # variables significativamente correlacionadas por CP,
 
 ---
 
-## 1.8 Análisis factorial
+## 1.7 Análisis factorial
 
 Supone que hay variables latentes (factores) no observables que explican las correlaciones entre las variables observadas.
-- Modelo ortogonal (factores no correlacionados) u oblicuo (factores correlacionados).
 
 **Modelo de factores ortogonales.** $X-\mu=LF+\varepsilon$, con $E(F)=0$, $Cov(F)=I$, $E(\varepsilon)=0$, $Cov(\varepsilon)=\Psi$ diagonal y $Cov(\varepsilon,F)=0$.
 
@@ -363,7 +362,7 @@ Supone que hay variables latentes (factores) no observables que explican las cor
 - $\sigma_{ii}=\underbrace{l_{i1}^2+\dots+l_{im}^2}_{h_i^2\ \text{comunalidad}}+\underbrace{\psi_i}_{\text{unicidad}}$. La comunalidad es la parte de la varianza que explican los factores comunes; la unicidad, la parte específica de la variable.
 - **Rotación:** con $T$ ortogonal, $L^*=LT$ y $F^*=T^TF$ dan la misma $\Sigma$, así que $L$ no es única. La comunalidad y $\Psi$ no cambian.
 
-### 1.8.1 Verficación de Supuestos
+### 1.7.1 Verficación de Supuestos
 
 - Correlaciones por pares significativas y mayores a 0.3. Si no hay correlación no tiene sentido; si todas son altísimas, tampoco.
 - **Bartlett (esfericidad).** $H_0$: $R=I$ (no hay correlación); $H_1$: $R\neq I$. Se busca **rechazar**. Supone normalidad; mejora con $n>10p$.
@@ -378,7 +377,7 @@ Supone que hay variables latentes (factores) no observables que explican las cor
 | **Componentes principales** | $L=[\sqrt{\lambda_1}e_1\ \cdots\ \sqrt{\lambda_m}e_m]$ y $\Psi=\text{diag}(S-LL^T)$. Con $m=p$, $h_i^2=1$ | Siempre da solución; las cargas no cambian con $m$ | Sesgado si las comunalidades son bajas; mezcla varianza común y específica |
 | **Ejes principales (PAF)** | Itera: diagonal de $R$ con comunalidades estimadas y $R-\Psi=LL^T$ | Mejor que componentes principales | Puede no converger, sobre todo con $n$ pequeño |
 | **Máxima verosimilitud** | Supone normalidad multivariada; se maximiza numéricamente | No depende de la escala; permite probar el número de factores | Sesgo si no hay normalidad |
-| **Mínimo residuo** (`minres`, Act. 1.8) | Minimiza los residuos $R-LL^T-\Psi$ | Estable; default de `psych` | No da la prueba $\chi^2$ formal de ML |
+| **Mínimo residuo** | Minimiza los residuos $R-LL^T-\Psi$ | Estable; default de `psych` | No da la prueba $\chi^2$ formal de ML |
 
 - **Prueba de ML.** $H_0$: $\Sigma=LL^T+\Psi$ con $m$ factores. Si **no** se rechaza, $m$ factores bastan.
 - Proporción de varianza del factor $j$: $\sum_i l_{ij}^2/tr(S)$, que con $R$ es $\sum_i l_{ij}^2/p$.
@@ -400,28 +399,38 @@ Supone que hay variables latentes (factores) no observables que explican las cor
 **Puntuaciones factoriales.** $\hat F_j=c_{1j}x_1+\dots+c_{pj}x_p$, con $x$ estandarizada y coeficientes $c_{ij}$ (carga entre la varianza del factor). Sirven para ubicar y agrupar a los individuos (por ejemplo, luego con conglomerados).
 
 ```{r}
-library(psych); library(GPArotation)
+library(psych); library(GPArotation); libraray(ggcorrplot); library(performance)
+MVN::mvn(M, mvn_test = "mardia")$multivariate_normality # Max Likelihood supone normalidad multivariada
+
 Corr <- corr.test(M, adjust = "none")
-corr.p(Corr$r, n = Corr$n, adjust = "none")       # valor p de cada correlación
-ggcorrplot::ggcorrplot(Corr$r, type = "lower", lab = TRUE)
-partial.r(M)                                       # correlaciones parciales
-b <- performance::check_sphericity_bartlett(M)     # Bartlett
-b$chisq; b$p; b$dof
-K <- KMO(Corr$r); K$MSA; K$MSAi                    # KMO global e individual
-scree(M)                                           # scree de PC y FA
-fa.parallel(M, fm = "ml", fa = "fa")               # análisis paralelo
-f1 <- fa(M, nfactors = 2, rotate = "none", fm = "ml")   # fm = "minres", "pa"
-print(f1, cut = 0.3)                               # muestra solo cargas > 0.3
+corr.p(Corr$r, n = Corr$n, adjust = "none") # p-value de cada correlación
+ggcorrplot::ggcorrplot(Corr$r, type = "lower", lab = TRUE, title = "Correlación simple") # Correlaciones por pares
+pr <- partial.r(M); round(pr, 2) # Correlaciones parciales
+ggcorrplot::ggcorrplot(pr, type = "lower", lab = TRUE, title = "Correlación parcial")
+performance::check_sphericity_bartlett(M) # Bartlett
+KMO(Corr$r); # KMO global e individual
+KMO(cor(M[, colnames(M) != "VAR1"])) # KMO quitando una variable
+KMO(cor(M[, !colnames(M) %in% c("VAR1", "VAR2")])) # Quitando varias
+
+set.seed(123)
+scree(M) # Scree de PC y FA, gráficas de lambda
+fa.parallel(M, fm = "ml", fa = "fa") # Análisis paralelo
+fa.parallel(M, fm = "minres", fa = "fa")
+
+summary(prcomp(M, scale = TRUE)) # ACP para comparar con AF
+f1 <- fa(M, nfactors = 2, rotate = "none", fm = "ml")   
+# fm = "minres", "pa", "ml"; rotate = "quartimax", "oblimin"
+print(f1, cut = 0.3) # muestra solo cargas > 0.3; chi2, RMSR, TLI, RMSEA
 f1$communality; f1$uniquenesses; f1$loadings
-fV <- fa(M, nfactors = 2, rotate = "varimax", fm = "ml") # "quartimax", "oblimin"
-fa.diagram(fV); biplot.psych(fV); fV$scores
-fa(Corr$r, nfactors = 2, n.obs = nrow(M), fm = "ml")     # desde la matriz R
-principal(M, nfactors = 2, rotate = "varimax")     # método de componentes principales
+
+fa.diagram(f1); # Diagrama de caminos del modelo factorial, q variables pertenecen a que factor
+biplot.psych(f1, col = c("gray", "red")); f1$scores
+fa(Corr$r, nfactors = 2, n.obs = nrow(M), rotate = "varimax", fm = "ml")  # desde la matriz R
 ```
 
 ---
 
-## 1.9 Conglomerados jerárquicos
+## 1.8 Conglomerados jerárquicos
 
 Técnica de aprendizaje no supervisado que busca grupos naturales con base en la similaridad o disimilaridad. Se busca minimizar la variabilidad dentro de los grupos y maximizar la variabilidad entre grupos.
 
@@ -1004,6 +1013,9 @@ GGally::ggpairs(df, aes(color = grupo))          # matriz de dispersión
 set.seed(1)
 sp <- rsample::initial_split(df, prop = 0.8, strata = y)
 train <- rsample::training(sp); test <- rsample::testing(sp)
+
+round(data.frame(h2_ML = f1$communality, u2_ML = f1$uniquenesses,
+                 h2_MR = f2$communality, u2_MR = f2$uniquenesses), 3)  # comparar métodos
 
 # Ayuda / paquetes
 install.packages("MVN"); library(MVN); ?princomp; help(PCA)
