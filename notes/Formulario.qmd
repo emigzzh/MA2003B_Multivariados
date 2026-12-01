@@ -460,22 +460,26 @@ Técnica de aprendizaje no supervisado que busca grupos naturales con base en la
 El número óptimo de grupos queda a juicio propio: se corta donde está el salto más grande del dendrograma. Para ser más analítico, se grafican las alturas de fusión y se busca el codo (también GAP y silueta). Conviene probar varias distancias y enlaces.
 
 ```{r}
-d <- dist(X, method = "euclidean")    # "manhattan", "minkowski", "canberra"
-d <- as.dist(M)                        # si ya se tiene la matriz de distancias
-J <- hclust(d, method = "ward.D2")     # "single", "complete", "average", "centroid", "median"
+# REVISAR PROBLEMA ENTRE X y M
+library(factoextra); library(ggplot2)
+d <- dist(X, method = "euclidean") # "manhattan", "minkowski", "canberra"
+d <- as.dist(M) # Si ya se tiene la matriz de distancias
+J <- hclust(d, method = "ward.D2") # linkage: "single", "complete", "average", "centroid", "median"
 plot(J, hang = -1); rect.hclust(J, k = 3, border = "red")
-rev(J$height)[1:10]                    # alturas de las últimas fusiones
+rev(J$height)[1:10] # alturas de las últimas fusiones
 plot(rev(J$height)[1:10], type = "b")  # buscar el salto
-g <- cutree(J, k = 3)
-table(real, g)                         # si se conoce la clase real
-aggregate(X, by = list(grupo = g), FUN = mean)   # perfil de cada grupo
-library(factoextra)
-fviz_nbclust(X, FUNcluster = hcut, method = "wss")  # "silhouette", "gap_stat"
+fviz_nbclust(X, FUNcluster = hcut, method = "wss") # Gráfico para elegir cuantas k
+# X o M; FUNcluster = "hcut", "kmeans", "cluster::pam"; method = "wss", "silhouette", "gap_stat"
+
+g <- cutree(J, k = 3) # Asignar cada observación a un grupo
+table(real, g)  # en real va un vector con la clase verdadera de cada observación
+
+aggregate(X, by = list(grupo = g), FUN = mean)   # perfil de cada grupo, media de cada variable dentro de cada grupo
 ```
 
 ---
 
-## 1.10 Conglomerados no jerárquicos
+## 1.9 Conglomerados no jerárquicos
 
 Se fija $k$ y se busca una partición (no anidada) que optimice un criterio global, por ejemplo minimizar la suma de cuadrados intra-grupo. Parte de las puntuaciones de los datos, no de la matriz de distancias. Es muy escalable.
 
@@ -534,25 +538,6 @@ Usando la variable aleatoria $\hat S^2=\frac{1}{n-2}\sum(Y_i-\hat Y_i)^2$, cumpl
 
 - **Confianza** (para $E[Y_0]$): $d_c^2=\Phi_0D^2\Phi_0^T=\frac1n+\frac{(x_0-\bar x)^2}{S_{xx}}$, y el intervalo es $\hat y_0\pm t_{\alpha/2,n-2}\,\hat s\,d_c$.
 - **Predicción** (para una $Y_0$ nueva): $d_p^2=1+d_c^2$ (porque se suma el ruido $\varepsilon_0$), y el intervalo es $\hat y_0\pm t_{\alpha/2,n-2}\,\hat s\,d_p$.
-
-```{r}
-Phi <- cbind(1, x)          # matriz de diseño
-D2  <- solve(t(Phi) %*% Phi)
-A   <- D2 %*% t(Phi);  H <- Phi %*% A
-beta_hat <- A %*% y;   y_hat <- H %*% y
-SSE <- sum((y - y_hat)^2)
-s_hat <- sqrt(SSE / (n - 2))
-d <- sqrt(diag(D2))         # d_0, d_1
-tc <- qt(1 - alpha/2, df = n - 2)
-cbind(beta_hat - tc*s_hat*d, beta_hat + tc*s_hat*d)
-# Bandas sobre una malla x0
-x0 <- seq(min(x), max(x), length.out = 200)
-Phi0 <- cbind(1, x0); y0 <- Phi0 %*% beta_hat
-dc <- sqrt(diag(Phi0 %*% D2 %*% t(Phi0)))
-dp <- sqrt(1 + dc^2)
-conf <- cbind(y0 - tc*s_hat*dc, y0 + tc*s_hat*dc)
-pred <- cbind(y0 - tc*s_hat*dp, y0 + tc*s_hat*dp)
-```
 
 ```{r}
 model <- lm(y ~ x)
@@ -854,40 +839,43 @@ st <- klaR::stepclass(grupo ~ ., data = as.data.frame(train),
 fit <- MASS::lda(st$formula, data = train)
 ```
 
-## Regresión logística
+## 2.5 Regresión logística
 
-**Función logística:** $p=h(z)=\dfrac{1}{1+e^{-z}}$, que manda $\mathbb R$ a $(0,1)$. Su inversa es la **logit**: $z=\log\dfrac{p}{1-p}$.
+**Función logística:** $p=h(z)=\dfrac{1}{1+e^{-z}}$, que manda $\mathbb R$ a $(0,1)$. Su inversa es la **logit**
 
-**Modelo.** $Y_0\mid(X_0=x_0)\sim\text{Bernoulli}(p)$ con $p=P(Y_0=1\mid x_0)$ y
-$$\log\frac{p}{1-p}=b_0+b_1x_{01}+\dots+b_px_{0p}$$
-Despejando, $p=\dfrac{1}{1+e^{-(b_0+b_1x_{01}+\dots+b_px_{0p})}}$.
-
-**Momio (odds).** $\frac{p}{1-p}=e^{b_0+\dots+b_px_{0p}}$.
+**Modelo.** $Y_0\mid(X_0=x_0)\sim\text{Bernoulli}(p)$
+$$ \text{(logit)}\quad\quad z=\log\frac{p}{1-p}=b_0+b_1x_{01}+\dots+b_px_{0p}$$
+$$ \text{(odds, momio)}\quad\quad e^z=\frac{p}{1-p}=e^{b_0+\dots+b_px_{0p}}$$
 
 - Si $X_j$ aumenta una unidad (con las demás fijas), el momio se multiplica por $e^{b_j}$.
 - $b_j>0$ sube la probabilidad y $b_j<0$ la baja.
-- A diferencia de LDA, no se supone normalidad de $X$.
 
-**Clasificador.** Con un umbral $\tau\in(0,1)$, se asigna al grupo 1 si $\hat p\ge\tau$; lo usual es $\tau=0.5$.
-
-- Frontera de decisión: $b_0+b_1x_1+\dots+b_px_p=\log\frac{\tau}{1-\tau}$, que vale $0$ si $\tau=0.5$.
-- Ejemplo: con $b=(0,4,4)$, la frontera es $x_2=-x_1$. Los errores de clasificación decrecen exponencialmente al alejarse de la frontera.
+**Clasificador.** Con un umbral $\tau\in(0,1)$, se asigna al grupo 1 si $\hat p\ge\tau$. Entonces, la frontera de decisión es $z=\log\frac{\tau}{1-\tau}$, que vale $0$ si $\tau=0.5$.
 
 **Ajuste por máxima verosimilitud.**
 
 - $L=\prod p_i^{y_i}(1-p_i)^{1-y_i}$ y $\ell=\sum[y_i\log p_i+(1-y_i)\log(1-p_i)]$.
 - No tiene solución cerrada: se resuelve numéricamente (Newton-Raphson en `glm(family = binomial)`).
 
-**Adecuación.**
+### 2.5.1 Adecuación y Supuestos
+No se supone normalidad de $X$.
 
 - **Razón de verosimilitudes:** $G=-2[\ell(\text{nulo})-\ell(\text{ajustado})]\sim\chi^2_p$, que es igual a la *null deviance* menos la *residual deviance*.
   - $H_0$: el modelo no mejora al modelo nulo. Si $p<\alpha$, el modelo sí aporta.
   - En R: `anova(fit, test = "Chisq")`, que es un análisis de devianza (ANODEV), no un ANOVA.
+- **Wald (cada coeficiente):** en `summary(fit)`, $z=\hat b_j/se(\hat b_j)$ con $H_0$: $b_j=0$. Si $p<\alpha$, $X_j$ es significativa.
 - **Hosmer-Lemeshow:** $H_0$: el modelo ajusta bien a los datos. Un $p$ grande es bueno. Necesita $y$ en 0/1 numérico.
-- **Residuos:** se grafican $y-\hat p$ contra $\hat p$ o contra cada $x_j$ para buscar patrones.
-- **ROC y AUC:**
-  - La curva ROC grafica la sensibilidad contra $1-$especificidad variando el umbral $\tau$.
-  - $AUC\approx1$ indica muy buen desempeño y $AUC\approx0.5$ es como el azar.
+- **Residuos:** se grafican $y-\hat p$ contra $\hat p$ o contra cada $x_j$ para buscar patrones o heterocedasticidad.
+- **ROC y AUC:** La curva ROC grafica la sensibilidad contra $1-$especificidad variando el umbral $\tau$.
+  - $AUC\approx1$ indica muy buen desempeño y $AUC\approx0.5$ es como el azar. Sirve para comparar modelos.
+
+**Supuestos.**
+
+- **Respuesta binaria:** $Y\in\{0,1\}$ (Bernoulli).
+- **Independencia** de las observaciones: residuos sin patrón contra el orden; Durbin-Watson, $H_0$: sin autocorrelación ($DW\approx2$).
+- **Linealidad del logit** en cada $x_j$ continua: logit empírico por deciles contra la recta; Box-Tidwell, $H_0$: relación lineal (requiere $x>0$, se desplaza).
+- **Sin multicolinealidad** (con 2 o más predictores): $VIF<5$ (o 10).
+- **Tamaño de muestra:** al menos 10 casos de la clase menos frecuente por predictor.
 
 **Métricas** (positivo = grupo 1). $VP$ y $VN$ son verdaderos positivos y negativos; $FP$ y $FN$, falsos.
 
@@ -899,38 +887,57 @@ Despejando, $p=\dfrac{1}{1+e^{-(b_0+b_1x_{01}+\dots+b_px_{0p})}}$.
 - $F_1=2\frac{\text{Prec}\cdot\text{Sens}}{\text{Prec}+\text{Sens}}=\frac{2VP}{2VP+FP+FN}$.
 
 ```{r}
-fit <- glm(y ~ x1 + x2, data = datos, family = binomial)
-summary(fit); exp(coef(fit))          # cambio en el momio
-p_hat <- predict(fit, type = "response")  # probabilidades
+library(ISLR2); library(MASS); library(car); library(lmtest); library(vcd)
+
+train <- datos[datos$Year <= 2008, ]; test <- datos[datos$Year >= 2009, ]  # partición
+levels(datos$y); contrasts(datos$y) # OHE que pasa todo a 0,1
+fit <- glm(y ~ x1 + x2, data = train, family = binomial)
+summary(fit); coef(fit)[...] # Saca el coefiente n-esimo, comienza en 1 con b0
+exp(coef(fit))                # momio se multiplica por exp(b_j); z y Pr(>|z|) = Wald
+
+p_hat <- predict(fit, type = "response") # probabilidades
 pred <- ifelse(p_hat >= 0.5, 1, 0)
-table(Real = datos$y, Pred = pred)
-anova(fit, test = "Chisq")            # razón de verosimilitudes
+table(Real = train$y, Pred = pred) # Confusion matrix
+
+y01 <- ifelse(train$y == "Up", 1, 0)  # respuesta en 0/1
+ResourceSelection::hoslem.test(y01, p_hat)  # H0: ajusta bien
+
+# Curva logística (un predictor)
+plot(train$x1, y01, pch = 16); abline(h = 0.5, lty = 2)
+curve(predict(fit, data.frame(x1 = x), type = "response"), add = TRUE, col = "red")
+
+# Predicción en test y métricas
+prob_test <- predict(fit, newdata = test, type = "response")
+pred_test <- ifelse(prob_test > 0.5, "Up", "Down")
+tabla <- table(Predicho = pred_test, Real = test$y); tabla
+vcd::mosaic(tabla, shade = TRUE)
+exac <- mean(pred_test == test$y); 1 - exac # exactitud / error
+tabla["Up", "Up"] / sum(tabla[, "Up"]) # sensibilidad
+tabla["Down", "Down"] / sum(tabla[, "Down"]) # especificidad
+tabla["Up", "Up"] / sum(tabla["Up", ])       # precisión
+tabla["Down", "Down"] / sum(tabla["Down", ]) # VPN
+# ROC y AUC (evento = 2.º nivel, "Up")
+roc <- yardstick::roc_curve(data.frame(y = test$y, p = prob_test), truth = y, p,
+                            event_level = "second")
+ggplot2::autoplot(roc)
+yardstick::roc_auc_vec(test$y, prob_test, event_level = "second")  # AUC
+
+# Supuestos + Adecuación
+anova(fit, test = "Chisq") # Null Deviance (ANOVA)
 G <- fit$null.deviance - fit$deviance
-1 - pchisq(G, df = fit$df.null - fit$df.residual)
-ResourceSelection::hoslem.test(datos$y, p_hat)  # y en 0/1
+1 - pchisq(G, df = fit$df.null - fit$df.residual)  # p-valor de G
+plot(p_hat, y01 - p_hat); abline(h = 0, lty = 2)  # residuos y - p_hat vs p_hat
+res <- residuals(fit, type = "deviance"); plot(res); abline(h = 0, lty = 2)
+lmtest::dwtest(fit) # independencia, H0: sin autocorrelación
+car::vif(fit)  # multicolinealidad
+g <- cut(train$x1, quantile(train$x1, seq(0, 1, 0.1)), include.lowest = TRUE)
+prop <- tapply(y01, g, mean); xm <- tapply(train$x1, g, mean)
+plot(xm, log(prop/(1 - prop))); abline(coef(fit)[1:2], col = "red")  # linealidad del logit
+
+train$x1_pos <- train$x1 + abs(min(train$x1)) + 1  # Box-Tidwell pide x > 0
+car::boxTidwell(y01 ~ x1_pos, data = train)  # H0: logit lineal en x
+table(train$y) # tamaño: clase menor >= 10 por predictor
 ```
-
-```{r}
-# Flujo tidymodels (notas 11)
-library(tidymodels)
-datos <- datos |> mutate(y = factor(y, levels = c("pos", "neg")))
-fit <- logistic_reg() |> set_engine("glm") |>
-  fit(y ~ x1 + x2, data = datos)
-tidy(fit)
-extract_fit_engine(fit) |> anova(test = "Chisq")
-pred <- predict(fit, datos, type = "prob") |>
-  bind_cols(predict(fit, datos, type = "class"),
-            datos |> dplyr::select(y))
-cm <- conf_mat(pred, truth = y, estimate = .pred_class)
-summary(cm, event_level = "first")    # sens, spec, precision...
-roc_curve(pred, truth = y, .pred_pos) |> autoplot()
-roc_auc(pred, truth = y, .pred_pos)
-```
-
-**Ojo con los niveles del factor:**
-
-- `glm()` modela la probabilidad del **segundo** nivel del factor (o de $y=1$).
-- `yardstick` toma por defecto el **primer** nivel como evento positivo. Por eso las notas reordenan los niveles con `levels = c("pos", "neg")`.
 
 # 3. Comandos R
 

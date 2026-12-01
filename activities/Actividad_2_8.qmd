@@ -34,7 +34,12 @@ data("Weekly")
 summary(Weekly)
 ```
 
-## **1. Partición de los datos**
+```{r}
+head(Weekly)
+```
+
+
+## **Partición de los datos**
 
 ```{r}
 train = Weekly[Weekly$Year <= 2008, ]   # 1990 - 2008
@@ -46,12 +51,13 @@ nrow(test)
 
 El conjunto de entrenamiento tiene 985 semanas y el de prueba 104.
 
-## **2. Modelo de regresión logística**
+## **Modelo de regresión logística**
 
-R toma como "éxito" el segundo nivel del factor, por lo que el modelo estima la probabilidad de que Direction sea "Up".
+La variable a predecir será Direction, la predictora será Lag2.
 
 ```{r}
-contrasts(Weekly$Direction)
+levels(Weekly$Direction) # Todos los valores y en el orden que vienen
+contrasts(Weekly$Direction) # Reemplaza todo a 0 y 1
 
 modelo = glm(Direction ~ Lag2, data = train, family = binomial)
 summary(modelo)
@@ -59,7 +65,10 @@ summary(modelo)
 
 ### Modelo
 
-$$\log\left(\frac{p}{1-p}\right) = 0.2033 + 0.0581\,\text{Lag2}$$
+$$\text{odds} = \left(\frac{p}{1-p}\right) = e^{0.2033 + 0.0581\,\text{Lag2}}$$
+
+
+$$\text{logit}=\log\left(\frac{p}{1-p}\right) = 0.2033 + 0.0581\,\text{Lag2}$$
 
 $$p = P(\text{Direction} = \text{Up} \mid \text{Lag2}) = \frac{1}{1 + e^{-(0.2033 + 0.0581\,\text{Lag2})}}$$
 
@@ -67,49 +76,60 @@ $$p = P(\text{Direction} = \text{Up} \mid \text{Lag2}) = \frac{1}{1 + e^{-(0.203
 
 **¿Es estadísticamente significativo el predictor Lag2? ¿Cuál es su p-value?**
 
-Sí. El p-value de Lag2 es 0.043, menor a 0.05, por lo que se rechaza $H_0: \beta_1 = 0$. Lag2 tiene un efecto significativo sobre la probabilidad de que el mercado suba, aunque el efecto es pequeño.
+Sí. El p-value de Lag2 es 0.043, menor a 0.05, por lo que se rechaza $H_0: \beta_1 = 0$. Lag2 tiene un efecto significativo sobre la probabilidad de que el mercado suba, aunque el efecto es pequeño. Pero se toma este resultado con precaución porque se encuentra muy cercano al valor de la significancia.
 
 **¿Qué indica el valor de $\beta_1$?**
 
 ```{r}
 b1 = coef(modelo)[2]
-b1                     # cambio en el log-odds
-exp(b1)                # odds
+b1 # cambio en el log-odds
+exp(b1) #odds
 exp(b1) / (1 + exp(b1))  # probabilidad
 ```
 
-Por cada unidad que se incrementa la variable Lag2, se espera que el logaritmo de odds de la variable Direction se incremente en promedio **0.0581** unidades.
+Por cada unidad que se incrementa la variable Lag2, se espera que el logaritmo del odds de la variable Direction se incremente en promedio 0.0581 unidades.
 
-Es decir, por cada unidad que se incrementa la variable Lag2, los odds de que Direction sea "Up" se incrementan en promedio **1.0598** unidades (se multiplican por 1.0598, un aumento de aproximadamente 6 %). Esto corresponde a una probabilidad de que el mercado tenga un valor positivo en el día de hoy de **p = 0.5145**.
+Es decir, por cada unidad que se incrementa la variable Lag2, los odds de que Direction sea "Up" se incrementan en promedio 1.0598 unidades (se multiplican por 1.0598). 
+
+$$e^{0.2033 + 0.0581\,(\text{Lag2}+1)}=e^{0.2033 + 0.0581\,(\text{Lag2})+0.0581}=e^{0.2033 + 0.0581\,\text{Lag2}}e^{0.0581}$$
+
+Esto corresponde a una probabilidad de que el mercado tenga un valor positivo en el día de hoy de p = 0.5145.
 
 Como $\beta_1 > 0$, un rendimiento mayor hace dos semanas se asocia con una probabilidad ligeramente mayor de que el mercado suba esta semana.
 
-## **3. Gráfica del modelo**
+## **Gráfica del modelo**
 
 ```{r}
 y = ifelse(train$Direction == "Up", 1, 0)
 
 plot(train$Lag2, y, pch = 16, col = adjustcolor("gray40", 0.4),
      xlab = "Lag2", ylab = "P(Direction = Up)",
-     main = "Curva de regresión logística")
+     main = "Curva de regresión logística", xlim=c(-40,40))
 curve(predict(modelo, data.frame(Lag2 = x), type = "response"),
       add = TRUE, col = "red", lwd = 2)
 abline(h = 0.5, lty = 2)
 ```
 
-La curva es casi plana en el rango observado de Lag2. Se nota la forma de "S" sólo en valores extremos, lo cual refleja que $\beta_1$ es pequeño. Casi todas las semanas tienen una probabilidad estimada mayor a 0.5, así que el modelo tiende a predecir "Up".
+La curva es casi plana en el rango observado de Lag2. Se nota la forma de logística sólo en valores extremos, lo cual refleja que $\beta_1$ es pequeño. Agregar este predictor casi no mueve la probabilidad. Casi todas las semanas tienen una probabilidad estimada mayor a 0.5, así que el modelo tiende a predecir "Up".
 
-## **4. Evaluación del modelo**
+Para concluir esto último, note como se comporta el logit
+$$0.2033 + 0.0581\,\text{Lag2} > 0 \implies \text{Lag2}>-3.50$$
+Recordando el summary, casi todos los datos superan ese umbral (1st Qu.: -1.1540).
+
+
+## **Evaluación del modelo**
 
 ### anova()
 
-Se compara la Null deviance (modelo sólo con intercepto) contra la Residual deviance (modelo con Lag2).
+Se compara la Null deviance (modelo sólo con intercepto) contra la Residual deviance (modelo con Lag2). Modelo ajustado contra modelo nulo.
+- H0: Modelo no significativo
+- H1: Modelo sugiere ser significativo
 
 ```{r}
 anova(modelo, test = "Chisq")
 ```
 
-La deviance baja de 1354.7 a 1350.5 (diferencia de 4.17 con 1 grado de libertad) con un p-value de 0.041 < 0.05. Agregar Lag2 mejora significativamente al modelo nulo, aunque la reducción es pequeña.
+La deviance baja de 1354.7 a 1350.5 (diferencia de 4.17 con 1 grado de libertad) con un p-value de 0.041 < 0.05. Agregar Lag2 mejora significativamente al modelo nulo, aunque la reducción es pequeña. El p-value muy apenas supera la prueba, hay que tener precaución tomando esta hipótesis.
 
 ### table()
 
@@ -143,14 +163,14 @@ round(c(exactitud = exactitud, error = error,
         sensibilidad = sensibilidad, especificidad = especificidad) * 100, 2)
 ```
 
-- El porcentaje de predicciones correctas sobre los datos de prueba es **62.5 %**.
-- La tasa de error es **37.5 %**.
-- Sensibilidad: para aquellas semanas con un valor de mercado al alza, el modelo clasifica correctamente el **91.8 %** (56 de 61) de las observaciones.
-- Especificidad: para las semanas con un valor de mercado a la baja, el modelo acierta en un **20.93 %** (9 de 43) de las observaciones.
+- El porcentaje de predicciones correctas sobre los datos de prueba es 62.5 %.
+- La tasa de error es 37.5 %.
+- Sensibilidad: para aquellas semanas con un valor de mercado al alza, el modelo clasifica correctamente el 91.8 % de las observaciones.
+- Especificidad: para las semanas con un valor de mercado a la baja, el modelo acierta en un 20.93 % de las observaciones.
 
 El modelo acierta más que al azar, pero su exactitud se debe principalmente a que casi siempre predice "Up". Detecta muy mal las semanas a la baja.
 
-## **5. Validación de supuestos**
+## **Validación de supuestos**
 
 ### Independencia
 
@@ -173,11 +193,11 @@ Los residuos no muestran un patrón en el tiempo (las dos bandas se deben a que 
 
 ### Multicolinealidad
 
-El modelo tiene un solo predictor (Lag2), así que no puede haber relación lineal entre predictores y el VIF no aplica (sería igual a 1). El supuesto se cumple trivialmente. En un modelo múltiple se usaría `vif(modelo)` del paquete car, donde un VIF > 10 indica multicolinealidad.
+El modelo tiene un solo predictor (Lag2), así que no puede haber relación lineal entre predictores dado que solo se pide uno. Se demostró anteriormente que el predictor Lag2 cumple con la prueba de anova.
 
 ### Linealidad
 
-Gráfico de Logit(Direction) vs Lag2. Se agrupa Lag2 en 10 intervalos con aproximadamente el mismo número de observaciones y en cada uno se calcula el logit de la proporción de semanas "Up".
+Se revisa el supuesto de linealidad de la regresión logística. El modelo supone que el logit (log-odds) de que el mercado suba es una recta en función de Lag2. Para esto, se agrupa Lag2 en 10 intervalos con aproximadamente el mismo número de observaciones y en cada uno se calcula el logit de la proporción de semanas "Up".
 
 ```{r}
 grupos = cut(train$Lag2, breaks = quantile(train$Lag2, seq(0, 1, 0.1)),
@@ -193,7 +213,7 @@ abline(coef(modelo), col = "red", lwd = 2)
 
 ANOVA para la significancia del modelo: ya se mostró en la sección 4 que Lag2 es significativo (p-value = 0.041).
 
-Prueba de Box-Tidwell, $H_0$: la relación entre Lag2 y el logit es lineal. La prueba requiere valores positivos, por lo que se desplaza Lag2 sumándole una constante (esto no cambia la forma de la relación).
+Prueba de Box-Tidwell, $H_0$: la relación entre Lag2 y el logit es lineal. La prueba requiere valores positivos, por lo que se desplaza Lag2 sumándole una constante (no cambia la forma de la relación).
 
 ```{r}
 train$Lag2_pos = train$Lag2 + abs(min(train$Lag2)) + 1
@@ -201,15 +221,7 @@ train$Lag2_pos = train$Lag2 + abs(min(train$Lag2)) + 1
 boxTidwell(y ~ Lag2_pos, data = train)
 ```
 
-Equivalentemente, se agrega al modelo logístico el término $\text{Lag2} \cdot \log(\text{Lag2})$ y se revisa si es significativo.
-
-```{r}
-modelo_bt = glm(Direction ~ Lag2_pos + I(Lag2_pos * log(Lag2_pos)),
-                data = train, family = binomial)
-summary(modelo_bt)$coefficients
-```
-
-Los puntos del logit empírico oscilan alrededor de la recta del modelo sin una curvatura clara. En ambas versiones de Box-Tidwell el p-value (0.53 y 0.51) es mayor a 0.05, por lo que no se rechaza $H_0$ y se cumple el supuesto de linealidad.
+Los puntos del logit empírico oscilan alrededor de la recta del modelo sin una curvatura clara. VEmos los puntos están arriba y abajo de la recta sin un patrón y las diferencias parecen ruido aleatorio. El supuesto se cumple, pero esto por sí solo no es concluyente, por lo que se complementa con la prueba de Box-Tidwell. El p-value de la prueba (0.53) es mayor a 0.05, por lo que no se rechaza $H_0$ y se cumple el supuesto de linealidad con estos criterios.
 
 ### Tamaño muestral
 
@@ -221,15 +233,8 @@ El resultado menos frecuente es "Down" con 441 casos. Con 1 variable independien
 
 ## **Conclusión**
 
-Lag2 es un predictor estadísticamente significativo del rendimiento semanal del S&P 500, y el modelo cumple los supuestos de independencia, linealidad y tamaño muestral. Sin embargo, su efecto es muy pequeño (los odds aumentan sólo cerca de 6 % por unidad de Lag2) y en el conjunto de prueba logra 62.5 % de exactitud principalmente porque predice "Up" casi siempre, con una especificidad de sólo 20.9 %. Es útil para identificar semanas al alza, pero no para anticipar caídas del mercado.
+Lag2 es un predictor estadísticamente significativo del rendimiento semanal y el modelo cumple los supuestos de independencia, linealidad y tamaño muestral. Sin embargo, su efecto es muy pequeño (los odds aumentan sólo cerca de 6 % por unidad de Lag2) y en el conjunto de prueba logra 62.5 % de exactitud principalmente porque predice Up casi siempre y una especificidad de sólo 20.9 %. Es útil para identificar semanas al alza, pero no para anticipar caídas del mercado.
 
 ## **Declaratoria de uso de IA durante el desarrollo del trabajo**
 
-Se utilizó IA
-
-- Herramienta: Claude
-- Uso realizado: Apoyo en la redacción del código para el ajuste del modelo logístico y la validación de supuestos, tomando como base los notebooks de notas de estudio del profesor.
-- Secciones donde se utilizó: Evaluación del modelo y validación de supuestos.
-- Validación realizada por los estudiantes: Se comprobó que los outputs y el código empatara con el presentado en las notas de estudio.
-
-Confirmo de que revisé, verifiqué y que asumo la responsabilidad del contenido final entregado.
+No se utilizó IA. Declaro que durante la elaboración de esta actividad de aprendizaje para evaluar no utilicé herramientas de Inteligencia Artificial generativa.

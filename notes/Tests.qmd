@@ -4,14 +4,137 @@ format: html
 ---
 
 ```{r}
-datos = cars
-library(moments); library(nortest); library(VGAM)
-x = cars$speed
+library(readr)
+df = read_csv(here::here('data', 'paises_mundo.csv'),show_col_types = FALSE)
+X <- data.matrix(df); n <- nrow(X); p <- ncol(X)
 
-lp <- seq(-2, 2, 0.001)
-pv <- sapply(lp, \(l) ad.test(yeo.johnson(x, lambda = l))$p.value)
-plot(lp, pv, type = "l", xlab = "Lambda", ylab = "Valor p (Normalidad con AD")
-x_yj <- yeo.johnson(x, lambda = lp[which.max(pv)])
-lp[which.max(pv)]
+colnames(X)
+summary(X)
+round(diag(cov(X)), 2)                
+
+S <- cov(X); R <- cor(X)
+eS <- eigen(S); eR <- eigen(R)
+rownames(eR$vectors) <- colnames(X)               # nombrar cargas por variable
+
+c(traza_R = sum(diag(R)), suma_lambdas = sum(eR$values))  # tr(R) = p = suma lambdas
+propR <- eR$values / sum(diag(R))                 # proporción
+data.frame(CP = 1:p, Lambda = round(eR$values, 6), Prop = round(propR, 4), Acum = round(cumsum(propR), 4))
+round(eR$vectors[, 1:2], 3)                       # coeficientes de CP1 y CP2
+Z <- scale(X); Y <- Z %*% eR$vectors              # puntuaciones con R (scale usa n-1)
+head(Y,5)
+```
+
+```{r}
+cp <- princomp(X, cor = TRUE) # cor = FALSE usa S; princomp usa n
+
+summary(cp); cp$sdev^2
+
+summary(cp); cp$loadings
+head(cp$scores,5); cp$sdev
+
+round(unclass(cp$loadings)[, 1:2], 4) # cargas sin ocultar las < 0.1
+
+X %*% princomp(X)$loadings  # con S: = scores sin centrar (solo se desplazan)
+
+head(cp$scores, 5)
+```
+
+```{r}
+plot(cp$scores[, 1:2], pch = 19) # buscar atípicos
+text(cp$scores[, 1], cp$scores[, 2], 1:n, cex = 0.6, pos = 3); abline(h = 0, v = 0, lty = 2)
+screeplot(cp, type = "lines"); biplot(cp)
+```
+
+```{r}
+acp <- prcomp(X, scale = TRUE) # SVD
+summary(acp); acp$rotation; acp$x
+```
+
+```{r}
+library(FactoMineR); library(factoextra)
+
+cpR <- PCA(X, scale.unit = TRUE, graph = FALSE) # scale.unit = TRUE usa R
+
+cpR$eig; 
+cpR$var$cor; 
+cpR$var$contrib
+fviz_screeplot(cpR, addlabels = TRUE)
+fviz_pca_ind(cpR, col.ind = "blue", addEllipses = TRUE)
+fviz_pca_var(cpR, col.var = "red", repel = TRUE)
+fviz_contrib(cpR, choice = "var", axes = 1)       # línea roja = 100/p %
+dimdesc(cpR, axes = 1:2)                          # variables significativas por dimensión
+```
+
+```{r}
+library(readr)
+df = read_csv(here::here('data', 'datoslago.csv'),show_col_types = FALSE)
+head(df, 5)
+```
+
+```{r}
+library(psych); library(GPArotation); libraray(ggcorrplot); library(performance)
+
+M = as.matrix(df)
+MVN::mvn(M, mvn_test = "mardia")$multivariate_normality
+
+Corr <- corr.test(M, adjust = "none")
+corr.p(Corr$r, n = Corr$n, adjust = "none") # p-value de cada correlación
+ggcorrplot::ggcorrplot(Corr$r, type = "lower", lab = TRUE, title = "Correlación simple") # Correlaciones por pares
+pr <- partial.r(M); round(pr, 2) # Correlaciones parciales
+ggcorrplot::ggcorrplot(pr, type = "lower", lab = TRUE, title = "Correlación parcial")
+performance::check_sphericity_bartlett(M) # Bartlett
+
+KMO(Corr$r);
+KMO(cor(M[, colnames(M) != "Temperatura"])) # KMO quitando una variable
+KMO(cor(M[, !colnames(M) %in% c("LnTamano", "LnProteinas")])) # Quitando varias
+```
+
+```{r}
+set.seed(123)
+scree(M) # Scree de PC y FA, gráficas de lambda
+fa.parallel(M, fm = "ml", fa = "fa") # Análisis paralelo
+fa.parallel(M, fm = "minres", fa = "fa")
+```
+
+```{r}
+summary(prcomp(M, scale = TRUE)) # ACP para comparar con AF
+f1 <- fa(M, nfactors = 2, rotate = "none", fm = "ml")   # fm = "minres", "pa", "ml"
+print(f1, cut = 0.3) # muestra solo cargas > 0.3; chi2, RMSR, TLI, RMSEA
+f1$communality; f1$uniquenesses; 
+f1$loadings
+```
+
+```{r}
+print(f1$loadings, cut = 0.3)
+fa.diagram(f1); 
+biplot.psych(f1, col = c("gray", "red")); 
+f1$scores
+fa(Corr$r, nfactors = 2, n.obs = nrow(M), rotate = "varimax", fm = "ml")  # desde la matriz R
+principal(M, nfactors = 2, rotate = "varimax")     # método de componentes principales
+```
+
+```{r}
+Mpre = matrix(c(0, 1, 5, 8.5, 7.2,
+0, 0, 4.5, 7.8, 6.7,
+0, 0, 0, 3.6, 2.2,
+0, 0, 0, 0, 2,
+0, 0, 0, 0, 0), ncol = 5)
+M = Mpre + t(Mpre)
+
+library(factoextra); library(ggplot2)
+d <- dist(X, method = "euclidean") # "manhattan", "minkowski", "canberra"
+d <- as.dist(M)  # Si ya se tiene la matriz de distancias
+
+J <- hclust(d, method = "ward.D2") # "single", "complete", "average", "centroid", "median"
+plot(J, hang = -1); rect.hclust(J, k = 3, border = "red")
+rev(J$height)[1:10] # alturas de las últimas fusiones
+```
+
+```{r}
+g <- cutree(J, k = 3)
+table(real, g) # si se conoce la clase real
+aggregate(X, by = list(grupo = g), FUN = mean)   # perfil de cada grupo
+library(factoextra)
+fviz_nbclust(X, FUNcluster = hcut, method = "wss")  # "silhouette", "gap_stat"
 ```
 
