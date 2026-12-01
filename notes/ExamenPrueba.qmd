@@ -1,0 +1,53 @@
+---
+title: "Examen Prueba"
+author: "Emilio Alejandro González Huerta"
+format:
+  pdf:
+    fontsize: 10pt
+    linestretch: 1
+    geometry:
+      - margin=2cm
+    fig-width: 6
+    fig-height: 3.5
+    include-in-header:
+      text: |
+        \usepackage{fvextra}
+        \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+        \setlength{\parskip}{3pt}
+execute:
+  warning: false
+  message: false
+---
+
+# Problema 1
+
+```{r}
+v = c(18, 5, 13, 17, 5, 4, 3, 3, 1, 5, 17, 6)
+round(mean(v),4)
+```
+
+# Problema 2
+
+El peso de los paquetes de harina en una fábrica sigue una distribución normal con una media de 5 kg y una desviación estándar de 0.51 kg.
+
+¿Cuál es la probabilidad de que un paquete pese menos de 4.1 kg o más de 5.7 kg? 
+ redondea a 4 decimales
+```{r}
+mu = 5
+sd = 0.51
+round(pnorm(4.1, mu, sd, lower.tail=TRUE)+pnorm(5.7, mu, sd, lower.tail=FALSE),4)
+```
+
+¿Cuál es el peso mínimo para que solo el 10% de los paquetes pesen menos?
+```{r}
+round(qnorm(0.1, mu, sd, lower.tail=TRUE),2)
+```
+
+# Problema 3
+
+```{r}
+set.seed(271)
+x = rnorm(30)
+round(sd(x),4)
+```
+

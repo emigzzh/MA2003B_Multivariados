@@ -138,3 +138,31 @@ library(factoextra)
 fviz_nbclust(X, FUNcluster = hcut, method = "wss")  # "silhouette", "gap_stat"
 ```
 
+```{r}
+#| fig-width: 10
+#| fig-height: 14
+
+#install.packages('PearsonDS')
+library(PearsonDS)
+set.seed(0)
+n <- 1000
+
+casos <- list(
+  "Platicúrtica, simétrica (g1=0, k=2.2)" = c(0, 1,  0, 2.2),
+  "Leptocúrtica, simétrica (g1=0, k=6)"   = c(0, 1,  0, 6),
+  "Sesgo positivo (g1=1, k=4.5)"          = c(0, 1,  1, 4.5),
+  "Sesgo negativo (g1=-1, k=4.5)"         = c(0, 1, -1, 4.5)
+)
+
+par(mfrow = c(4, 2), mar = c(4, 4, 2, 1))
+for (nm in names(casos)) {
+  m <- casos[[nm]]
+  v <- rpearson(n, moments = c(mean = m[1], variance = m[2],
+                               skewness = m[3], kurtosis = m[4]))
+  qqnorm(v, main = nm, pch = 19, col = "steelblue"); qqline(v, col = "red", lwd = 2)
+  hist(v, freq = FALSE, breaks = 25, main = nm, col = "steelblue", border = "white")
+  curve(dnorm(x, mean(v), sd(v)), add = TRUE, col = "orange", lwd = 2)
+}
+par(mfrow = c(1, 1))
+```
+

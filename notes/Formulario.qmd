@@ -139,18 +139,21 @@ $$y^{(\lambda)}=\begin{cases}\dfrac{(y+1)^\lambda-1}{\lambda} & y\ge0,\ \lambda\
 ```{r}
 library(MASS); library(VGAM); library(nortest)
 bc <- boxcox(lm(x ~ 1))                  # transforma una variable        
-bc <- boxcox(lm(y ~ x))                  # requiere x > 0, quiero que lo que $x$ no explica de $y$ sea normal
+bc <- boxcox(lm(y ~ x))                  # requiere y > 0, quiero que lo que $x$ no explica de $y$ sea normal
 l  <- bc$x[which.max(bc$y)]              # lambda de máxima verosimilitud
+# M2=subset(M1,M1$M.Calories>0) checar subsets sin outliers
 y_bc <- (y^l - 1)/l                      # exacta
 y_ap <- sqrt(y)                          # aproximación (l ~ 0.5)
 model  <- lm(y_bc ~ x)                   # reajustar con y transformada
 
-lp <- seq(-2, 2, 0.001)                  # Yeo-Johnson
+lp <- seq(-2, 2, 0.001)                  # Yeo-Johnson, equivalente a x~1
 pv <- sapply(lp, \(l) ad.test(yeo.johnson(x, lambda = l))$p.value)
 plot(lp, pv, type = "l", xlab = "Lambda", ylab = "Valor p")
 x_yj <- yeo.johnson(x, lambda = lp[which.max(pv)])
-cat("Lambda:", lp[which.max(pv)], "| p-value:", max(pv)) # REVISAR QUE ESTEN TODOS LA VALIDACION DE MODELO LM, ACT 1.2
+cat("Lambda:", lp[which.max(pv)], "| p-value:", max(pv))
 ```
+
+La $\lambda$ de Yeo-Johnson se eligió con base en la normalidad marginal de Y, a diferencia de Box-Cox, que se basa en los residuos del modelo $Y \sim X$.
 
 **Escalamiento.**
 
@@ -197,25 +200,24 @@ Un concepto necesario para la agrupación de individuos es el concepto de distan
 - **Mahalanobis:** $d^2(x,\bar x)=(x-\bar x)^TS^{-1}(x-\bar x)$. Toma en cuenta varianzas y correlaciones donde los equidistantes forman elipses inclinadas.
 - Un punto puede estar más lejos del centroide que el origen en distancia euclidiana, pero más cerca en Mahalanobis, porque está dentro de la nube de datos.
 
-**Contornos de densidad constante.** $(x-\mu)^T\Sigma^{-1}(x-\mu)=c^2$ son elipsoides centrados en $\mu$, con ejes en la dirección de los vectores propios $e_i$ de $\Sigma$ y semiejes $c\sqrt{\lambda_i}$. $\Sigma^{-1}$ tiene los mismos vectores propios con valores $1/\lambda_i$.
-
 **Varianza generalizada.** $|S|$ resume toda la variación en un número.
 
 - Para $p=2$, $|S|=s_{11}s_{22}(1-r_{12}^2)$: a más correlación, menor volumen, y si $|r_{12}|=1$, $|S|=0$.
 - $|S|=\prod\lambda_i$ y $tr(S)=\sum\lambda_i$.
 
 ```{r}
-dist(X, method = "euclidean")                          # matriz de distancias
+dist(X, method = "euclidean") # matriz de distancias
 d2 <- mahalanobis(X, center = colMeans(X), cov = cov(X)) # d^2 de cada renglón
 # a mano para un punto x
-t(x - colMeans(X)) %*% solve(cov(X)) %*% (x - colMeans(X))
-det(S)                                      # varianza generalizada
-# ACTUALIZAR CON CONTORNOS DE DENSIDAD CONSTANTE (AGREGAR)
+det(S) # varianza generalizada
+# Cuidado con matrices las cuales tengan un eigenvalor =0, no son invertibles
 ```
 
 **Geometría.** Con la variable centrada, la longitud del vector es proporcional a su desviación estándar. Entonces, con dos variables centradas, $r_{ik}=\cos\theta_{ik}$. Por Cauchy-Schwarz, $|r_{ik}|\le1$, con igualdad solo si $x_i=a\,x_k$.
 
 **Independencia y correlación.** La independencia es un concepto probabilístico: $f(x,y)=f(x)f(y)$. Implica correlación cero (si hay varianzas finitas), pero no al revés. Solo bajo normalidad, $\rho=0$ equivale a independencia.
+
+**Contornos de densidad constante.** $(x-\mu)^T\Sigma^{-1}(x-\mu)=c^2$ son elipsoides centrados en $\mu$, con ejes en la dirección de los vectores propios $e_i$ de $\Sigma$ y semiejes $c\sqrt{\lambda_i}$. El valor $c$ se obtiene a partir de $\chi^2$. $\Sigma^{-1}$ tiene los mismos vectores propios con valores $1/\lambda_i$.
 
 ---
 
@@ -231,25 +233,26 @@ $$f(x_1,x_2)=\frac{1}{2\pi\sqrt{\sigma_{11}\sigma_{22}(1-\rho_{12}^2)}}\exp\left
 
 - Si $\rho_{12}=0$, $f(x_1,x_2)=f_1(x_1)f_2(x_2)$: las marginales son normales e independientes, y $P(X_1\le a,X_2\le b)=P(X_1\le a)\,P(X_2\le b)$.
 
-**Contornos.** $(x-\mu)^T\Sigma^{-1}(x-\mu)=c^2$ son elipses centradas en $\mu$ con ejes $\pm c\sqrt{\lambda_i}\,e_i$. Se sabe que $(X-\mu)^T\Sigma^{-1}(X-\mu)\sim\chi^2_p$. Entonces el elipsoide sólido $\{x:(x-\mu)^T\Sigma^{-1}(x-\mu)\le\chi^2_p(\alpha)\}$ tiene probabilidad $1-\alpha$. Para $p=2$: $\chi^2_2(0.10)=4.605$ (contorno que encierra el 90%), $\chi^2_2(0.50)=1.386$ (50%) y $5.99$ (95%). Un corte más alto de la campana da una elipse más chica, que encierra menos probabilidad.
+**Contornos.** $(x-\mu)^T\Sigma^{-1}(x-\mu)=c^2$ son elipses centradas en $\mu$ con ejes $\pm c\sqrt{\lambda_i}\,e_i$. Se sabe que $(X-\mu)^T\Sigma^{-1}(X-\mu)\sim\chi^2_p$. Entonces, el elipsoide sólido $\{x:(x-\mu)^T\Sigma^{-1}(x-\mu)\le\chi^2_p(\alpha)\}$ tiene probabilidad $1-\alpha$. Para $p=2$: $\chi^2_2(0.10)=4.605$ (contorno que encierra el 90%), $\chi^2_2(0.50)=1.386$ (50%) y $5.99$ (95%). Un corte más alto de la campana da una elipse más chica, que encierra menos probabilidad.
 
 ```{r}
 library(mnormt)
 # x, mu = c(...); sigma = matrix(c(...), ncol=p)
-pmnorm(x, mu, sigma)                     # P(X <= x)
-pnorm(x[1], mu[1], sqrt(Sigma[1,1])) * pnorm(x[2], mu[2], sqrt(Sigma[2,2]))            # si sigma es diagonal en bivariado
+pmnorm(x, mu, sigma) # P(X <= x)
+pnorm(x[1], mu[1], sqrt(Sigma[1,1])) * pnorm(x[2], mu[2], sqrt(Sigma[2,2])) # si sigma es diagonal en bivariado
+
 x1 <- seq(c1, c2, 0.1); x2 <- seq(c1, c2, 0.1) # intervalo [c1,c2]
 f  <- function(a, b) dmnorm(cbind(a, b), mu, Sigma)
 z  <- outer(x1, x2, f)
 persp(x1, x2, z, theta = -30, phi = 25, expand = 0.6, ticktype = "detailed")
 contour(x1, x2, z, levels = c(0.01, 0.05, 0.1)) # levels se refiere a la altura z
 
-X  <- MASS::mvrnorm(5000, mu, Sigma)           # simular la normal
+X  <- MASS::mvrnorm(5000, mu, Sigma) # simular la normal
 ```
 
 **Propiedades** de $X\sim N_p(\mu,\Sigma)$:
 
-- Toda combinación lineal es normal: $a^TX\sim N(a^T\mu,\ a^T\Sigma a)$.
+- Toda combinación lineal es normal: $a^TX+b\sim N(a^T\mu+b,\ a^T\Sigma a)$.
 - Con $A_{q\times p}$ y $d_{p\times1}$ constantes: $AX+d\sim N_q(A\mu+d,\ A\Sigma A^T)$.
 - Con $X_i$ independientes $N(\mu_i,\sigma_i^2)$: $V_1=\sum c_iX_i\sim N\left(\sum c_i\mu_i,\ \sum c_i^2\sigma_i^2\right)$. Para $V_2=\sum b_iX_i$, $Cov(V_1,V_2)=\sum b_ic_i\sigma_i^2$, y son independientes si vale 0 (con varianzas iguales, si $b^Tc=0$).
 - Todo subconjunto de variables es normal multivariado: $X_1\sim N_q(\mu_1,\Sigma_{11})$. En particular, cada variable es normal univariada.
@@ -281,9 +284,9 @@ d2M <- mahalanobis(X, colMeans(X), cov(X))
 q  <- qchisq(((1:n) - 0.5)/n, df = p)
 data.frame(j = 1:n, d2_ord =round(sort(d2),2), q_chi =round(q, 2)) # Tabla comparativa
 plot(q, sort(d2M)); abline(0, 1, col = "red")   # QQ-plot chi^2
-mean(d2M <= qchisq(0.5, df = p))                # ~ 0.5 dentro del contorno del 50%
+mean(d2M <= qchisq(0.5, df = p)) # ~ 0.5 dentro del contorno del 50%
 
-res <- mvn(X, mvn_test = "mardia")             # Escoger tmb: "hz", "royston"
+res <- mvn(X, mvn_test = "mardia", use_population = FALSE) # Escoger tmb: "hz", "royston"
 summary(res)
 
 dens <- MASS::kde2d(X[, 1], X[, 2], n = 50)    # densidad estimada (p = 2)
@@ -300,11 +303,13 @@ Representar $X_{n\times p}$ con $r<p$ combinaciones lineales no correlacionadas 
 
 **Algoritmo.** Para cada $i$ se maximiza $Var(a_i^TX)=a_i^T\Sigma a_i$ sujeto a $a_i^Ta_i=1$ y $Cov(a_i^TX,a_k^TX)=0$ para $k<i$. Con multiplicadores de Lagrange se llega a $\Sigma a=\lambda a$, así que $a_i=e_i$ y $Var(Y_i)=\lambda_i$, con $\lambda_1\ge\dots\ge\lambda_p$.
 
-- $\Sigma=Q\Lambda Q^T$ (descomposición espectral), con $Q$ ortogonal cuyas columnas son los $e_i$.
-- Varianza total: $\sum\sigma_{ii}=tr(\Sigma)=tr(\Lambda)=\sum\lambda_i$. Proporción del componente $k$: $\lambda_k/\sum\lambda_i$.
+- $\Sigma_X=Q\Lambda Q^T\leftrightarrow\Sigma_X^{-1}=Q\Lambda^{-1} Q^T$ (descomposición espectral), con $Q$ ortogonal cuyas columnas son los $e_i$, donde $\Sigma_Y=\Lambda$
+- Varianza total: $\text{Var}_T(X)=\sum\sigma_{ii}=tr(\Sigma)=tr(\Lambda)=\sum\lambda_i=\text{Var}_T(Y)$. Proporción del componente $k$: $\lambda_k/\sum\lambda_i$.
 - Correlación entre componente y variable: $\rho_{Y_i,X_k}={e_{ik}\sqrt{\lambda_i}}/{\sqrt{\sigma_{kk}}}$. El peso de la variable depende de su coeficiente, de la varianza del componente y de la varianza de la variable.
 
-Con escalas distintas, $S$ queda dominada por las variables de mayor varianza. Se estandariza: $Cov(Z)=R$ y la varianza total es $p$. Las puntuaciones con $R$ se calculan con $Z$.
+Con escalas distintas, $S$ queda dominada por las variables de mayor varianza. Se estandariza: $Cov(Z)=R$ y la varianza total es $p$. Las puntuaciones con $R$ se calculan con $Z$. También se sabe que con las elipses:
+
+$$x'\Sigma^{-1}x = \sum_{i=1}^{p} \frac{(e_i'x)^2}{\lambda_i} =c^2$$
 
 **Cuántos componentes.** Codo del gráfico de sedimentación (scree), porcentaje acumulado suficiente (ej. 80%) y Kaiser ($\lambda>1$).
 
@@ -354,49 +359,47 @@ dimdesc(cpR, axes = 1:2)  # variables significativamente correlacionadas por CP,
 
 ## 1.7 Análisis factorial
 
-Supone que hay variables latentes (factores) no observables que explican las correlaciones entre las variables observadas.
+Supone que hay variables latentes (factores) $F$ no observables que explican las correlaciones entre las variables observadas $X$.
 
 **Modelo de factores ortogonales.** $X-\mu=LF+\varepsilon$, con $E(F)=0$, $Cov(F)=I$, $E(\varepsilon)=0$, $Cov(\varepsilon)=\Psi$ diagonal y $Cov(\varepsilon,F)=0$.
 
 - $\Sigma=LL^T+\Psi$ y $Cov(X,F)=L$: la carga $l_{ij}$ es la covarianza (correlación, si se usa $R$) entre la variable $i$ y el factor $j$.
-- $\sigma_{ii}=\underbrace{l_{i1}^2+\dots+l_{im}^2}_{h_i^2\ \text{comunalidad}}+\underbrace{\psi_i}_{\text{unicidad}}$. La comunalidad es la parte de la varianza que explican los factores comunes; la unicidad, la parte específica de la variable.
+- $\text{Var}(X_i)=\underbrace{l_{i1}^2+\dots+l_{im}^2}_{h_i^2\ \text{comunalidad}}+\underbrace{\psi_i}_{\text{unicidad}}$. La comunalidad es la parte de la varianza que explican los factores comunes; la unicidad, la parte específica de la variable.
 - **Rotación:** con $T$ ortogonal, $L^*=LT$ y $F^*=T^TF$ dan la misma $\Sigma$, así que $L$ no es única. La comunalidad y $\Psi$ no cambian.
-
-### 1.7.1 Verficación de Supuestos
-
-- Correlaciones por pares significativas y mayores a 0.3. Si no hay correlación no tiene sentido; si todas son altísimas, tampoco.
-- **Bartlett (esfericidad).** $H_0$: $R=I$ (no hay correlación); $H_1$: $R\neq I$. Se busca **rechazar**. Supone normalidad; mejora con $n>10p$.
-- **Correlación parcial.** Relación entre $X_i$ y $X_j$ quitando el efecto del resto: $r_{ij\cdot\text{resto}}=-\dfrac{p_{ij}}{\sqrt{p_{ii}p_{jj}}}$. [AÑADIR COMO SE VE EL EFECTO PARCIAL]
-- **KMO:** $\ge0.8$ alta correlación; $0.7$ a $0.8$ media; $\le0.5$ baja. En general, se acepta si $KMO>0.5$.
-- Linealidad (si se usan correlaciones de Pearson). Se recomienda $n\ge50$ o 15 veces el número de variables.
-
-**Métodos de estimación.**
+  - **Varimax:** maximiza la varianza de las cargas al cuadrado en cada factor. Es la más usada y facilita interpretar los factores con las variables.
+  - **Quartimax:** minimiza el número de factores necesarios para explicar cada variable; tiende a formar un factor general.
+  - Una carga mayor a 0.3 se considera influyente.
+  
+**Métodos de estimación**: Geométrico, Iterativo y Probabilístico
 
 | Método | Cómo | Ventaja | Desventaja |
 |:----------------|:--------------------------------|:----------------------|:----------------------|
 | **Componentes principales** | $L=[\sqrt{\lambda_1}e_1\ \cdots\ \sqrt{\lambda_m}e_m]$ y $\Psi=\text{diag}(S-LL^T)$. Con $m=p$, $h_i^2=1$ | Siempre da solución; las cargas no cambian con $m$ | Sesgado si las comunalidades son bajas; mezcla varianza común y específica |
 | **Ejes principales (PAF)** | Itera: diagonal de $R$ con comunalidades estimadas y $R-\Psi=LL^T$ | Mejor que componentes principales | Puede no converger, sobre todo con $n$ pequeño |
-| **Máxima verosimilitud** | Supone normalidad multivariada; se maximiza numéricamente | No depende de la escala; permite probar el número de factores | Sesgo si no hay normalidad |
+| **Máxima verosimilitud** | Supone normalidad multivariada; se maximiza numéricamente | No depende de la escala; permite probar el número de factores | Supone normalidad multivariada |
 | **Mínimo residuo** | Minimiza los residuos $R-LL^T-\Psi$ | Estable; default de `psych` | No da la prueba $\chi^2$ formal de ML |
 
 - **Prueba de ML.** $H_0$: $\Sigma=LL^T+\Psi$ con $m$ factores. Si **no** se rechaza, $m$ factores bastan.
 - Proporción de varianza del factor $j$: $\sum_i l_{ij}^2/tr(S)$, que con $R$ es $\sum_i l_{ij}^2/p$.
 - Matriz de residuos $S-(\hat L\hat L^T+\hat\Psi)$: cercana a cero indica buen ajuste. ML suele reproducir mejor la matriz de correlaciones.
 
+### 1.7.1 Verficación de Supuestos
+
+- Correlaciones por pares significativas y mayores a 0.3. Si no hay correlación no tiene sentido; si todas son altísimas, tampoco.
+- **Bartlett (esfericidad).** $H_0$: $R=I$ (no hay correlación); $H_1$: $R\neq I$. Se busca **rechazar**. Supone normalidad; mejora con $n>10p$.
+- **Correlación parcial.** Relación entre $X_i$ y $X_j$ quitando el efecto del resto: $r_{ij\cdot\text{resto}}=-\dfrac{p_{ij}}{\sqrt{p_{ii}p_{jj}}}$.
+  - Si parcial > simple, la relación entre las dos variables estaba atenuada por otras (malo para AF).
+- **KMO:** $\ge0.8$ alta correlación; $0.7$ a $0.8$ media; $\le0.5$ baja. En general, se acepta si $KMO>0.5$.
+- Linealidad (si se usan correlaciones de Pearson). Se recomienda $n\ge50$ o 15 veces el número de variables.
+
 **Número de factores.**
 
-- Kaiser: $\lambda>1$ (cada factor explica al menos la varianza de una variable). Con pocas variables puede detectar menos factores de los que hay y con muchas, más.
+- Kaiser: $\lambda>1$ (cada factor explica al menos la varianza de una variable).
 - Porcentaje de varianza acumulada suficiente y codo del scree.
 - Análisis paralelo: se retienen los factores cuyos $\lambda$ reales superan a los de datos aleatorios.
 - Ninguna comunalidad debe quedar debajo de 0.5.
 
-**Rotación.** Redistribuye la varianza entre los factores para que las cargas grandes crezcan y las pequeñas se achiquen. Con rotaciones ortogonales no cambian las comunalidades ni la varianza total.
-
-- **Varimax:** maximiza la varianza de las cargas al cuadrado en cada factor. Es la más usada y facilita interpretar los factores con las variables.
-- **Quartimax:** minimiza el número de factores necesarios para explicar cada variable; tiende a formar un factor general.
-- Una carga mayor a 0.3 se considera influyente.
-
-**Puntuaciones factoriales.** $\hat F_j=c_{1j}x_1+\dots+c_{pj}x_p$, con $x$ estandarizada y coeficientes $c_{ij}$ (carga entre la varianza del factor). Sirven para ubicar y agrupar a los individuos (por ejemplo, luego con conglomerados).
+La proporción de total de varianza explicada por el factor $F_i$ es $h_i^2/tr(\Sigma)$.
 
 ```{r}
 library(psych); library(GPArotation); libraray(ggcorrplot); library(performance)
@@ -441,9 +444,8 @@ Técnica de aprendizaje no supervisado que busca grupos naturales con base en la
 - Euclidiana; estandarizada $\sqrt{(x-y)^TD^{-1}(x-y)}$ con $D$ la diagonal de varianzas; Mahalanobis $\sqrt{(x-y)^TS^{-1}(x-y)}$. Las dos últimas necesitan medias y varianzas, difíciles de calcular cuando todavía no hay grupos.
 - Minkowski: $\left(\sum|x_i-y_i|^m\right)^{1/m}$; con $m=1$ es Manhattan y con $m=2$, euclidiana.
 - Canberra: $\sum\frac{|x_i-y_i|}{x_i+y_i}$, y Czekanowski: $1-\frac{2\sum\min(x_i,y_i)}{\sum(x_i+y_i)}$, para variables no negativas.
-- Si las escalas son muy distintas, se estandarizan los datos.
-
-**Enlace (linkage).** Distancia entre los grupos $A$ y $B$:
+   
+**Enlace (linkage).** Revisar si tenemos una matriz de similitud o disimilitud para los grupos $A$ y $B$:
 
 | Método | $d(A,B)$ | Efecto |
 |:-------------------|:------------------------------|:----------------------------------------|
@@ -453,15 +455,15 @@ Técnica de aprendizaje no supervisado que busca grupos naturales con base en la
 | **Centroide** | $d(\bar x_A,\bar x_B)$ | Reduce la influencia de atípicos; puede haber inversiones |
 | **Ward** | $\frac{n_An_B}{n_A+n_B}\lVert\bar x_A-\bar x_B\rVert^2$ | Une el par que menos aumenta la $SCE$ intra-grupo; grupos compactos, esféricos y de tamaño parecido (como k-medias) |
 
-- **Mediana:** como el centroide, pero sin ponderar por el número de elementos de cada grupo.
-- **Lance-Williams:** $d(k,i\cup j)=\alpha_id_{ki}+\alpha_jd_{kj}+\beta d_{ij}+\gamma|d_{ki}-d_{kj}|$ actualiza las distancias sin recalcular todo. Single: $\alpha=\frac12$, $\beta=0$, $\gamma=-\frac12$; complete: igual pero $\gamma=+\frac12$.
 - **Monotonicidad:** las alturas de fusión nunca bajan, así que las alturas del dendrograma forman una ultramétrica: $d(x,z)\le\max\{d(x,y),d(y,z)\}$. Hay una **inversión** cuando un elemento se une a un grupo a menor distancia que una fusión anterior.
 
 El número óptimo de grupos queda a juicio propio: se corta donde está el salto más grande del dendrograma. Para ser más analítico, se grafican las alturas de fusión y se busca el codo (también GAP y silueta). Conviene probar varias distancias y enlaces.
 
 ```{r}
-# REVISAR PROBLEMA ENTRE X y M
+# Según las tareas, se construye d de esa forma con X o M
 library(factoextra); library(ggplot2)
+
+# Solo aceptan columnas numéricas; cuidado
 d <- dist(X, method = "euclidean") # "manhattan", "minkowski", "canberra"
 d <- as.dist(M) # Si ya se tiene la matriz de distancias
 J <- hclust(d, method = "ward.D2") # linkage: "single", "complete", "average", "centroid", "median"
@@ -469,12 +471,13 @@ plot(J, hang = -1); rect.hclust(J, k = 3, border = "red")
 rev(J$height)[1:10] # alturas de las últimas fusiones
 plot(rev(J$height)[1:10], type = "b")  # buscar el salto
 fviz_nbclust(X, FUNcluster = hcut, method = "wss") # Gráfico para elegir cuantas k
-# X o M; FUNcluster = "hcut", "kmeans", "cluster::pam"; method = "wss", "silhouette", "gap_stat"
+# X o M; FUNcluster = hcut, kmeans, cluster::pam; method = "wss", "silhouette", "gap_stat"
 
 g <- cutree(J, k = 3) # Asignar cada observación a un grupo
-table(real, g)  # en real va un vector con la clase verdadera de cada observación
+table(real, g) # en real va un vector con la clase verdadera de cada observación, ej df$VAR1
 
-aggregate(X, by = list(grupo = g), FUN = mean)   # perfil de cada grupo, media de cada variable dentro de cada grupo
+aggregate(. ~ [TARGET], data = df, FUN = mean)
+aggregate(X, by = list(grupo = g), FUN = mean) # perfil de cada grupo, media de cada variable dentro de cada grupo
 ```
 
 ---
@@ -492,25 +495,28 @@ Se fija $k$ y se busca una partición (no anidada) que optimice un criterio glob
 **k-medoides (PAM).** El medoide es el punto **real** del grupo con la menor disimilaridad media al resto. Se asigna cada observación al medoide más cercano y se prueba cambiar el medoide por otro punto del grupo; si baja la suma de distancias, se cambia. Se repite hasta que no haya mejora.
 
 - Ventajas: más robusto a atípicos (no calcula medias), admite cualquier disimilaridad (Manhattan, Gower) y los representantes son objetos reales. Es más reproducible que k-medias.
-- Desventaja: más pesado con bases grandes (para eso está CLARA).
+- Desventaja: más pesado con bases grandes.
 
 **Elegir $k$.** Codo (suma de cuadrados intra-grupo), silueta, GAP, BIC/AIC (mezclas gaussianas con EM, que dan pertenencias probabilísticas) y estabilidad por remuestreo. Se itera: estimar $k$, ajustar, validar y refinar.
 
-**Cuidados.** Estandarizar; revisar los códigos de faltantes (en la Act. 1.10, los $-99$ formaban un grupo propio y `anyNA()` daba `FALSE`); interpretar los centroides en las unidades originales. `fviz_cluster()` proyecta los grupos sobre las dos primeras componentes principales.
-
 ```{r}
-Z <- scale(df)                                 # estandarizar
-colSums(df == -99)                             # revisar códigos de faltantes
-set.seed(123)
-km <- kmeans(Z, centers = 3, nstart = 25)      # nstart: varias semillas
+# Siempre revisar si hay problemas de datos faltantes o imputados
+library(cluster); library(factoextra); set.seed(123)
+
+Z <- data.frame(scale(df, center = TRUE, scale = TRUE)) # estandarizar si se ocupa
+km <- kmeans(Z, centers = 3, nstart = 25) # nstart: varias semillas; k=3
 km$cluster; km$centers; km$size; km$tot.withinss
-aggregate(df, by = list(cluster = km$cluster), FUN = mean)  # en unidades originales
-library(cluster); library(factoextra)
-fviz_nbclust(Z, kmeans, method = "wss")        # "silhouette", "gap_stat"
-fviz_cluster(km, data = Z, ellipse.type = "convex",   # "confidence", "norm"
-             show.clust.cent = TRUE, geom = "point")
+round(aggregate(df, by = list(cluster = km$cluster), FUN = mean), 2)  # centroides en unidades originales
+
+fviz_cluster(object = km, data = Z, show.clust.cent = TRUE,
+             ellipse.type = "convex", # "confidence", "norm"
+             star.plot = FALSE, repel = TRUE, geom = "point") # ACP sobre CP1 y CP2
+
+fviz_nbclust(Z, kmeans) # default: silueta
+fviz_nbclust(Z, kmeans, method = "wss") # codo; "gap_stat"
+
 pm <- pam(Z, k = 3, metric = "manhattan"); pm$medoids; pm$clustering
-clara(Z, k = 3)                                # PAM para bases grandes
+clara(Z, k = 3) # PAM para bases grandes
 fviz_nbclust(Z, pam, method = "wss")
 ```
 
